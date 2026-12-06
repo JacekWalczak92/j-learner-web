@@ -2222,6 +2222,8 @@ body { background: var(--bg); font-family: var(--font-body); word-spacing: 0.04e
   font-size: 0.9rem; font-weight: 800;
 }
 .brand-mark::after { display: none; }
+/* Logo z obrazka (v41) — zamiast napisu „JL” na gradiencie */
+img.brand-mark { display: block; object-fit: cover; background: #5470ed; }
 .brand-name { font-weight: 800; letter-spacing: -0.02em; font-size: 1.08rem; }
 .brand-sub { color: var(--muted); font-size: 0.78rem; }
 

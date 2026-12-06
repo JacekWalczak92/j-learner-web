@@ -14,7 +14,7 @@
 //  UWAGA przy wydaniu nowej wersji: podbij VERSION razem z ?v= w index.html.
 // ============================================================================
 
-const VERSION = "40";
+const VERSION = "41";
 const CACHE_NAME = "jl-shell-v" + VERSION;
 
 const SHELL = [
@@ -38,6 +38,9 @@ const SHELL = [
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",
+  "./assets/icons/favicon-32.png",
+  "./assets/icons/logo-128.png",
+  "./assets/icons/icon-maskable-512.png",
 ];
 
 self.addEventListener("install", (event) => {
