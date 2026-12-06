@@ -14,7 +14,7 @@
 //  UWAGA przy wydaniu nowej wersji: podbij VERSION razem z ?v= w index.html.
 // ============================================================================
 
-const VERSION = "36";
+const VERSION = "37";
 const CACHE_NAME = "jl-shell-v" + VERSION;
 
 const SHELL = [
@@ -31,6 +31,7 @@ const SHELL = [
   "./assets/stats-sense.js?v=" + VERSION,
   "./assets/percep.js?v=" + VERSION,
   "./assets/sesja.js?v=" + VERSION,
+  "./assets/plan.js?v=" + VERSION,
   "./assets/config.js?v=" + VERSION,
   "./assets/fonts/jakarta-latin.woff2",
   "./assets/fonts/jakarta-latin-ext.woff2",
