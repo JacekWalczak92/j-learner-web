@@ -14,8 +14,12 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="J-Learner" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=37" />
+  <link rel="stylesheet" href="assets/styles.css?v=39" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -90,6 +94,10 @@
         <div class="am-group">
           <span class="am-label">Sesja</span>
           <button id="btn-terms" class="am-item am-terms" role="menuitem" type="button"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span>Terminy sesji<small id="terms-next">semestr zimowy (III)</small></span><span id="terms-badge" class="am-badge hidden"></span></button>
+        </div>
+        <div id="install-group" class="am-group hidden">
+          <span class="am-label">Aplikacja</span>
+          <button id="btn-install" class="am-item" role="menuitem" type="button"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><span>Dodaj do ekranu początkowego<small>jak aplikacja, bez paska Safari</small></span></button>
         </div>
         <button id="btn-logout" class="am-item am-logout" role="menuitem" type="button"><svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg><span>Wyloguj</span></button>
       </div>
@@ -443,7 +451,7 @@
               <span id="nb-trans-term"></span>
               <button id="btn-nb-trans-say" class="nb-say" type="button" title="Wymowa" aria-label="Posłuchaj wymowy">🔊</button>
             </div>
-            <input id="nb-trans-input" class="text-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tłumaczenie" />
+            <input id="nb-trans-input" class="text-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Tłumaczenie" />
             <span id="nb-trans-fb" class="nb-point-fb" aria-live="polite"></span>
             <div class="nb-trans-actions">
               <button id="btn-nb-trans-check" class="btn btn-primary btn-sm" type="button">Sprawdź</button>
@@ -553,7 +561,7 @@
       </div>
       <div id="test-textwrap" class="textwrap hidden">
         <label class="field"><span>Wpisz odpowiedź z pamięci</span>
-          <input id="test-typed" class="text-input" type="text" autocomplete="off" spellcheck="false" />
+          <input id="test-typed" class="text-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" />
         </label>
         <div id="test-text-reveal" class="ti-reveal hidden"><span class="ti-label">Poprawna odpowiedź</span><span id="test-correct" class="ti-correct"></span></div>
         <div id="test-text-show" class="session-controls">
@@ -658,6 +666,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=37"></script>
+  <script type="module" src="assets/app.js?v=39"></script>
 </body>
 </html>

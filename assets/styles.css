@@ -2742,3 +2742,22 @@ body.is-focus .audio-player { display: none; }
   .plan-list { padding-inline: 4px; }
   .plan-row { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
 }
+
+/* ── iPhone / iPad (Safari) ─────────────────────────────────────────────── */
+/* Pole z czcionką < 16 px = Safari przybliża stronę przy każdym dotknięciu pola. */
+@supports (-webkit-touch-callout: none) {
+  .text-input, .paste-area, .fill-input, select, textarea,
+  input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="number"] { font-size: 16px; }
+}
+/* Klawiatura (--kb z visualViewport w app.js): okno dialogowe podnosi się nad nią. */
+.modal-overlay { padding-bottom: calc(16px + var(--kb, 0px)); }
+.modal { max-height: min(84vh, calc(100dvh - 32px - var(--kb, 0px))); }
+
+.install-steps { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 10px; line-height: 1.45; }
+.install-steps .ico { width: 18px; height: 18px; vertical-align: -3px; color: var(--indigo); }
+
+/* Plan → „Dodaj do kalendarza” */
+.plan-cal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.plan-cal-note { flex-basis: 100%; color: var(--muted); font-size: 0.82rem; }
+/* Otwarte menu konta nad przyciskiem „+” i paskiem zakładek (nagłówek ma własny z-index 20). */
+.topbar:has(.account-menu:not(.hidden)) { z-index: 35; }

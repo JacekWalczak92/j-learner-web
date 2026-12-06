@@ -14,7 +14,7 @@
 //  UWAGA przy wydaniu nowej wersji: podbij VERSION razem z ?v= w index.html.
 // ============================================================================
 
-const VERSION = "37";
+const VERSION = "39";
 const CACHE_NAME = "jl-shell-v" + VERSION;
 
 const SHELL = [
@@ -62,6 +62,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Supabase i inne domeny — bez SW
+  if (url.pathname.endsWith(".ics")) return; // kalendarz planu — zawsze z sieci, nie jako index.html
 
   // Nawigacja: świeży index z sieci, offline'owy fallback z cache.
   if (req.mode === "navigate") {
