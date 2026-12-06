@@ -49,7 +49,7 @@ Edge Function `publish-material`).
 | `assets/fonts/` | Plus Jakarta Sans (woff2, OFL), ładowana lokalnie (`font-src 'self'`). |
 | Ikony | Sprite SVG na początku `<body>` w `index.html` (`<symbol id="i-…">`); w JS helper `ico("nazwa")`. Nie używaj emoji jako ikon interfejsu. |
 | `sw.js` | Service worker: cache shellu (cache-first dla zasobów z `?v=`). |
-| `manifest.webmanifest`, `assets/icons/` | PWA. |
+| `manifest.webmanifest`, `assets/icons/` | PWA. Logo (od v41): ikony `icon-192/512`, `icon-maskable-512` (logo pomniejszone na tle, bezpieczna strefa), `apple-touch-icon` (180, bez przezroczystości), `favicon-32`, `logo-128` (w nagłówku, `img.brand-mark`) — wszystkie z jednego kwadratowego PNG. |
 | `supabase/schema.sql` | Tabele `folders`, `materials`, `progress`, `audio_files`, bucket `audio` + polityki RLS + trigger `touch_updated_at`. Idempotentny — wkleja się go do SQL Editor. |
 | `supabase/functions/publish-material/index.ts` | Edge Function (Deno): publikuje materiał do „Od autora" (sekrety: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTHOR_USER_ID`). |
 | `supabase/publish.mjs` | Skrypt Node do publikowania materiałów kluczem `service_role`. |
@@ -115,7 +115,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **40**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **41**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,

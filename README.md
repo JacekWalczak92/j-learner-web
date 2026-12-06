@@ -105,7 +105,7 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
 - **Reset hasła** — link „Nie pamiętasz hasła?" wysyła e-mail; po kliknięciu w link
   ustawiasz nowe hasło i logujesz się automatycznie. Wymaga ustawienia **Site URL**
   w Supabase (Authentication → URL Configuration) na adres wdrożonej strony.
-- **PWA** — aplikację można zainstalować na ekranie głównym telefonu (manifest + ikony);
+- **PWA** — aplikację można zainstalować na ekranie głównym telefonu (manifest + ikony; logo „JL” z gwiazdkami od v41);
   service worker cache'uje shell aplikacji, więc otwiera się także offline.
   Na iPhonie (brak przycisku „Zainstaluj”) przy pierwszej wizycie i w menu konta → „Dodaj do ekranu
   początkowego” jest instrukcja „Udostępnij → Do ekranu początkowego”; na Androidzie ta pozycja otwiera
