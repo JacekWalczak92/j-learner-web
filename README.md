@@ -40,7 +40,8 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   Wymaga uruchomienia sekcji SKRZYNKA „NA TELEFON” z `supabase/schema.sql`.
 - **Menu konta** — kółko z inicjałem w prawym górnym rogu: e-mail, **Dysk Jacka** i **Dysk roku**
   (foldery na Google Drive), **Ważne linki** (Portal studenta, Euczelnia, Plan zajęć, Ogłoszenia WNS dla zaocznych, Zasoby online UG), **Terminy sesji** (prosta tabela: przedmiot, co trzeba zdać i kiedy — data, „w sesji” albo „brak”; dane w `assets/sesja.js`)
-- **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy zaliczeń z „Terminów sesji”; dane w `assets/plan.js`
+- **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy zaliczeń z „Terminów sesji”; dane w `assets/plan.js`.
+  „Dodaj do Kalendarza” subskrybuje `plan-gr2.ics` (iPhone: `webcal://`, inne: Kalendarz Google), więc zmiany planu same trafiają do kalendarza; „Plik .ics” pobiera jednorazowo
   i **Wyloguj**.
 - **Wygląd (v29)** — szata „Żywa”: kolorowe karty (foldery turkusowe, testy fioletowe, fiszki
   bursztynowe), wypukłe przyciski, jeden zestaw ikon SVG, czcionka Plus Jakarta Sans dołączona
@@ -106,6 +107,12 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   w Supabase (Authentication → URL Configuration) na adres wdrożonej strony.
 - **PWA** — aplikację można zainstalować na ekranie głównym telefonu (manifest + ikony);
   service worker cache'uje shell aplikacji, więc otwiera się także offline.
+  Na iPhonie (brak przycisku „Zainstaluj”) przy pierwszej wizycie i w menu konta → „Dodaj do ekranu
+  początkowego” jest instrukcja „Udostępnij → Do ekranu początkowego”; na Androidzie ta pozycja otwiera
+  natywne okno instalacji.
+- **iPhone / Safari** — pola tekstowe bez przybliżania strony (16 px), bez autokorekty w polach odpowiedzi,
+  okna dialogowe nad klawiaturą, wymowa 🔊 z brytyjskim głosem od pierwszego dotknięcia, tytuł nagrania
+  i ⏮ ⏭ na ekranie blokady.
 - **Odporny zapis postępu** — oceny kart są buforowane i wysyłane paczkami; niewysłany
   postęp trafia do localStorage i dosyła się po powrocie sieci lub ponownym otwarciu.
 - **Zapis postępu** — co zaliczysz w danym trybie, zapisuje się na koncie (Supabase).

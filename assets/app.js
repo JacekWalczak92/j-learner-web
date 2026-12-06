@@ -8,24 +8,29 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=38";
-import { JLDB as DB } from "./supabase.js?v=38";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=38";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=38";
-import { STAT_LABS } from "./stats-lab.js?v=38";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=38";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=38";
-import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=38";
-import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=38";
+import { JLParsers as JLP } from "./parsers.js?v=39";
+import { JLDB as DB } from "./supabase.js?v=39";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=39";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=39";
+import { STAT_LABS } from "./stats-lab.js?v=39";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=39";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=39";
+import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=39";
+import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=39";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "38";
+const APP_VERSION = "39";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 /** Ikona z zestawu SVG w index.html (symbole #i-…). */
 const ico = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// iPhone/iPad (iPadOS udaje Maca — rozpoznajemy go po ekranie dotykowym) i tryb „z ekranu początkowego”.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const IS_APPLE = IS_IOS || /Macintosh/.test(navigator.userAgent);
+const IS_STANDALONE = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 const state = {
   material: null,
@@ -355,6 +360,7 @@ async function enterApp() {
   await seedDefaultFolders();
   _navReady = true;
   await applyRoute(location.hash, { initial: true });
+  maybeInstallHint();
 }
 
 /** Zapewnia dwa główne katalogi-sekcje: „Fiszki” oraz „Testy ABCD”. */
@@ -510,6 +516,58 @@ function openTermsModal() {
   }, { cls: "modal-terms" });
 }
 $("#btn-terms").addEventListener("click", openTermsModal);
+
+// ── Instalacja na ekranie początkowym (iPhone: tylko ręcznie przez „Udostępnij”) ──
+let _installPrompt = null; // Android/Chrome: natywne okno instalacji
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installPrompt = e; updateInstallMenu(); });
+window.addEventListener("appinstalled", () => { _installPrompt = null; updateInstallMenu(); });
+function updateInstallMenu() { $("#install-group").classList.toggle("hidden", IS_STANDALONE || !(IS_IOS || _installPrompt)); }
+
+function openInstallHint() {
+  closeAccountMenu();
+  localStorage.setItem("jl_install_hint", "1");
+  if (_installPrompt) {
+    const p = _installPrompt; _installPrompt = null;
+    p.prompt(); Promise.resolve(p.userChoice).finally(updateInstallMenu);
+    return;
+  }
+  const ua = navigator.userAgent;
+  const inApp = /FBAN|FBAV|Instagram|Messenger|Line\/|Snapchat|TikTok/i.test(ua); // przeglądarka w Messengerze itp.
+  const where = /CriOS|FxiOS|EdgiOS/.test(ua) ? "przy pasku adresu" : "na dolnym pasku Safari (na iPadzie u góry)";
+  openModal("Dodaj J-Learner do ekranu początkowego", (body) => {
+    body.innerHTML = (inApp
+      ? `<p class="modal-sub">Ta strona jest otwarta w przeglądarce innej aplikacji. Najpierw otwórz ją w Safari (menu ⋯ → „Otwórz w Safari”), a potem:</p>`
+      : "") +
+      `<ol class="install-steps">` +
+      `<li>Dotknij <b>Udostępnij</b> ${ico("share")} ${where}.</li>` +
+      `<li>Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b> ${ico("plus")}.</li>` +
+      `<li>Dotknij <b>Dodaj</b>. Ikona J-Learner pojawi się obok innych aplikacji.</li></ol>` +
+      `<p class="modal-sub">Otwierany z ikony J-Learner działa na pełnym ekranie, a Safari nie kasuje jego danych. ` +
+      `Zwykłą stronę Safari czyści po 7 dniach bez wizyty: wylogowuje i gubi niewysłany postęp oraz najlepsze wyniki.</p>` +
+      `<div class="modal-btn-row"><button class="btn btn-primary" type="button" data-ok>Rozumiem</button></div>`;
+    body.querySelector("[data-ok]").addEventListener("click", closeModal);
+  }, { cls: "modal-install", hideClose: true });
+}
+$("#btn-install").addEventListener("click", openInstallHint);
+updateInstallMenu();
+
+/** Pierwsza wizyta z iPhone'a w przeglądarce: jednorazowa podpowiedź po zalogowaniu. */
+function maybeInstallHint() {
+  if (!IS_IOS || IS_STANDALONE || localStorage.getItem("jl_install_hint")) return;
+  setTimeout(() => {
+    if (document.body.dataset.screen === "screen-library" && $("#modal-overlay").classList.contains("hidden")) openInstallHint();
+  }, 1500);
+}
+// Zainstalowana aplikacja: prośba o trwałe przechowywanie danych (Safari 17+, Chrome).
+if (IS_STANDALONE) navigator.storage?.persist?.().catch(() => {});
+
+// iPhone: klawiatura nachodzi na dół ekranu — jej wysokość jako --kb, okna dialogowe podnoszą się nad nią.
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () => document.documentElement.style.setProperty("--kb", Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + "px");
+  vv.addEventListener("resize", kb);
+  vv.addEventListener("scroll", kb);
+}
 $("#btn-account").addEventListener("click", updateTermsMenu);
 updateTermsMenu();
 
@@ -557,6 +615,18 @@ function planRowHtml(c, st, tag, examSeen) {
       (c.note ? `<span class="plan-note">${escapeHtml(c.note)}</span>` : "") +
       (flags ? `<span class="plan-flags">${flags}</span>` : "") +
     `</span></li>`;
+}
+
+/** „Dodaj do kalendarza”: subskrypcja plan-gr2.ics (sama się aktualizuje) + zwykły plik. */
+function planCalendarHtml() {
+  const ics = new URL("plan-gr2.ics", location.href.split("#")[0]).href;
+  const webcal = ics.replace(/^https?:/, "webcal:");
+  const sub = IS_APPLE
+    ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(webcal)}">${ico("calendar")}Dodaj do Kalendarza</a>`
+    : `<a class="btn btn-secondary btn-sm" href="${escapeHtml("https://calendar.google.com/calendar/render?cid=" + encodeURIComponent(webcal))}" target="_blank" rel="noopener noreferrer">${ico("calendar")}Dodaj do Kalendarza Google</a>`;
+  return `<div class="plan-cal">${sub}` +
+    `<a class="btn btn-ghost btn-sm" href="${escapeHtml(ics)}" download="plan-gr2.ics">${ico("download")}Plik .ics</a>` +
+    `<span class="plan-cal-note">Subskrypcja — zmiany w planie pojawią się w kalendarzu same.</span></div>`;
 }
 
 function renderPlan() {
@@ -618,7 +688,7 @@ function renderPlan() {
   root.innerHTML =
     `<div class="plan-head"><h3 class="plan-title">${escapeHtml(PLAN.title)}</h3>` +
     `<span class="plan-sub">${escapeHtml(PLAN.term)} · ${ahead.length ? "zostało zjazdów: " + ahead.length : "zajęcia zakończone"}</span></div>` +
-    hero +
+    hero + planCalendarHtml() +
     `<p class="plan-legend"><span class="plan-kind is-lecture">Wykład</span> cały rok · <span class="plan-kind is-class">Ćwiczenia</span> grupa 2 · godziny czasu polskiego</p>` +
     ahead.map(weekendHtml).join("") +
     (done.length ? `<details class="plan-done"><summary>Minione zjazdy (${done.length})</summary>${done.map(weekendHtml).join("")}</details>` : "") +
@@ -1109,9 +1179,23 @@ async function playAudio(item) {
     document.body.classList.add("has-player");
     el.src = url;
     el.playbackRate = Number($("#audio-rate").value) || 1;
+    setMediaSession(item);
     renderAudio(state.audio.items);
     await el.play().catch(() => {}); // autoplay może zablokować przeglądarka — zostaje przycisk ▶
   } catch (err) { setLibStatus(err.message, "err"); }
+}
+
+/** Tytuł nagrania i przyciski ⏮ ⏭ na ekranie blokady / w centrum sterowania (iPhone, Android). */
+function setMediaSession(item) {
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: item.title, artist: item.folder || "J-Learner", album: "J-Learner",
+      artwork: [{ src: "assets/icons/icon-512.png", sizes: "512x512", type: "image/png" }],
+    });
+    navigator.mediaSession.setActionHandler("previoustrack", () => playNeighbour(-1));
+    navigator.mediaSession.setActionHandler("nexttrack", () => playNeighbour(1));
+  } catch (_) { /* starsze przeglądarki bez części akcji */ }
 }
 
 function stopAudio() {
@@ -1135,6 +1219,8 @@ function playNeighbour(step) {
 }
 
 $("#audio-el").addEventListener("ended", () => playNeighbour(1));
+// Safari zeruje prędkość po wczytaniu nowego pliku — ustawiamy ją ponownie przy starcie odtwarzania.
+$("#audio-el").addEventListener("play", (e) => { e.target.playbackRate = Number($("#audio-rate").value) || 1; });
 // Podpisany adres wygasa po godzinie — przy błędzie odtwarzania pobieramy nowy i wznawiamy.
 $("#audio-el").addEventListener("error", async () => {
   const el = $("#audio-el");
@@ -1505,6 +1591,7 @@ function openFillSet(set) {
       input.autocomplete = "off";
       input.spellcheck = false;
       input.setAttribute("autocapitalize", "off");
+      input.setAttribute("autocorrect", "off"); // iPhone „poprawia” angielskie terminy
       input.lang = "en";
       input.setAttribute("aria-label", "Luka");
       input.style.width = Math.max(...part.en.map((x) => x.length), 6) + 4 + "ch";
@@ -1681,13 +1768,22 @@ function renderNeuroList() {
 function sayEn(text) {
   if (!("speechSynthesis" in window)) return showToast("Ta przeglądarka nie obsługuje odczytu na głos.");
   const u = new SpeechSynthesisUtterance(text);
-  const voice = speechSynthesis.getVoices().find((v) => /^en[-_]GB/i.test(v.lang)) ||
-    speechSynthesis.getVoices().find((v) => /^en/i.test(v.lang));
+  const voices = speechSynthesis.getVoices();
+  const voice = voices.find((v) => /^en[-_]GB/i.test(v.lang) && v.localService) ||
+    voices.find((v) => /^en[-_]GB/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang));
   u.lang = voice ? voice.lang : "en-GB";
   if (voice) u.voice = voice;
   u.rate = 0.9;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  // Safari na iPhonie gubi wypowiedź podaną zaraz po cancel() — gdy coś jeszcze mówi, czekamy chwilę.
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    setTimeout(() => speechSynthesis.speak(u), 80);
+  } else speechSynthesis.speak(u);
+}
+// Lista głosów ładuje się asynchronicznie (iOS/Chrome) — pobieramy ją od razu, żeby pierwsze 🔊 miało głos brytyjski.
+if ("speechSynthesis" in window) {
+  speechSynthesis.getVoices();
+  speechSynthesis.addEventListener?.("voiceschanged", () => speechSynthesis.getVoices());
 }
 
 function openNeuroBoard(id, mode = state.neuro.mode || "type") {
@@ -1724,7 +1820,7 @@ function openNeuroBoard(id, mode = state.neuro.mode || "type") {
     li.innerHTML =
       `<span class="nb-n">${it.n}</span>` +
       `<div class="nb-field">` +
-        `<input class="text-input nb-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en" aria-label="Nazwa nr ${it.n}" />` +
+        `<input class="text-input nb-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="en" aria-label="Nazwa nr ${it.n}" />` +
         `<span class="nb-hint">${escapeHtml(it.pl)}</span>` +
         `<span class="nb-fb-line"><span class="nb-fb" aria-live="polite"></span>` +
         `<button class="nb-say" type="button" title="Wymowa" aria-label="Posłuchaj wymowy">🔊</button></span>` +
@@ -2433,7 +2529,7 @@ function showStatsTask() {
     row.className = "st-field";
     row.dataset.i = String(i);
     row.innerHTML = `<span class="st-field-label">${f.label}</span>` +
-      `<input class="text-input st-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" />` +
+      `<input class="text-input st-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" />` +
       `<span class="st-fix"></span>`;
     row.querySelector("input").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;

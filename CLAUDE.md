@@ -43,7 +43,7 @@ Edge Function `publish-material`).
 | `assets/stats-sense.js` | „Statystyka → Ćwiczenia” (prezentacja „Statystyka 2”): `SENSE_TOPICS` (19 zagadnień × 3 generatory), `senseMixGens`, `senseGenById`. Generator jak w `stats.js`, ale tylko wybór + `explain[i]` (wyjaśnienie każdej odpowiedzi, pokazywane po wyborze). `judge()` = „czy wynik z raportu jest realny?” (ok → „Tak” + fałszywe powody; !ok → prawdziwy powód + „Tak” + fałszywe). Pomocniki z `stats.js` przez `statsKit`. Silnik `startStats(id, title, gens, { lv: 2, plain, regen })` w `app.js`; błędy w tym samym `jl_stats_mistakes`. |
 | `assets/percep.js` | „Intro to psychology → Zajęcia 2: Sensation & perception” (ćwiczenia z 2. zajęć, treść po angielsku): `PERCEP_DECKS` (fiszki → `state.material` z `id: null`), `PERCEP_FILL` (format `FILL_SETS`, lista w `renderFillList`), `PERCEP_TOPICS` (generatory jak w `stats-sense.js`, z `explain[i]`; silnik `startStats` z `opt.retryNote`/`againLabel`), `PERCEP_LABS` (jak `STAT_LABS`, wspólna trasa `#/lab/<id>` przez `ALL_LABS`). Logo z arkusza tylko opisane słowami. Nowe zajęcia = nowy plik + kafelek w `#psych-home` + wpis w `SUBJECTS`/`SUBJ_PARENT` i trasach. |
 | `assets/sesja.js` | „Terminy sesji” (menu konta → okno, `openTermsModal` w `app.js`): obiekt `SESJA` (daty sesji, przedmioty, terminy `{ what, date?, time?, form?, session?, tbd?, task? }`), `daysUntil`. Okno = prosta tabela, jeden wiersz na przedmiot (`sesjaRows`: z datą → „w sesji” → „brak” → minione; zadania pominięte) — Jacek chciał prosto, bez osi czasu i zakładek. Nowy semestr = podmień `SESJA`. Na telefonie okno jest arkuszem od dołu (`.modal-terms`). |
-| `assets/plan.js` | Zakładka „Plan” (`#/plan`, `renderPlan` w `app.js`, sekcja PLAN ZAJĘĆ): plan grupy 2 (Psychologia II rok, zima 2026/27) z kalendarza ICS. `PLAN.days` = `[data, [[blok, "W1"/"C3", klucz przedmiotu, sala, prowadzący, { off?, note? }]]]`, bloki godzin w `SLOTS` (czas polski), nazwy w `SUBJ` (jak w `sesja.js` — terminy zaliczeń pokazują się przy zajęciach). Grupowanie w zjazdy (`planWeekends`), „teraz” w strefie Europe/Warsaw (`warsawNow`). Karta „Trwa teraz / Następne zajęcia”, minione zjazdy zwinięte. Nowy plan = podmień `PLAN.days`. |
+| `assets/plan.js` | Zakładka „Plan” (`#/plan`, `renderPlan` w `app.js`, sekcja PLAN ZAJĘĆ): plan grupy 2 (Psychologia II rok, zima 2026/27) z kalendarza ICS. `PLAN.days` = `[data, [[blok, "W1"/"C3", klucz przedmiotu, sala, prowadzący, { off?, note? }]]]`, bloki godzin w `SLOTS` (czas polski), nazwy w `SUBJ` (jak w `sesja.js` — terminy zaliczeń pokazują się przy zajęciach). Grupowanie w zjazdy (`planWeekends`), „teraz” w strefie Europe/Warsaw (`warsawNow`). Karta „Trwa teraz / Następne zajęcia”, minione zjazdy zwinięte. Nowy plan = podmień `PLAN.days` i uruchom `node tools/plan-ics.mjs` (odświeża `plan-gr2.ics` — subskrypcja kalendarza „Dodaj do Kalendarza”, `planCalendarHtml`; `sw.js` nie przechwytuje `.ics`). |
 | `assets/config.js` | `JL_CONFIG` = `{ supabaseUrl, supabaseAnonKey }`. |
 | `assets/styles.css` | Cały wygląd. Od v29 na końcu blok „szata Żywa” — tokeny kolorów (ciemny domyślnie, jasny w `prefers-color-scheme: light`), wypukłe przyciski (`--press`, `--brand-press`), pasek zakładek na dole (≤760 px), tryb skupienia (`body.is-focus`). Kolory tylko przez tokeny. Uwaga: CSP zabrania atrybutu `style="…"` w HTML — dynamiczne wartości ustawiaj przez `el.style.setProperty`. |
 | `assets/fonts/` | Plus Jakarta Sans (woff2, OFL), ładowana lokalnie (`font-src 'self'`). |
@@ -115,7 +115,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **38**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **39**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
@@ -144,6 +144,14 @@ showNeuroView, showStatsView, openModal/closeModal) — nowy widok biblioteki = 
 Nauka/edytor (`ACTIVITY_SCREENS`, stan `jlAct`) i okna (`jlModal`) to wpisy tymczasowe: wyjście przyciskiem
 w aplikacji robi `history.back()`, nauka→nauka podmienia wpis. Nowy przełącznik widoku w bibliotece = dopisz go
 do `currentRoute`/`parseRoute`/`applyLibRoute` i wywołaj `scheduleSync()`.
+
+## iPhone / Safari
+
+- `IS_IOS` / `IS_APPLE` / `IS_STANDALONE` na początku `app.js`. iPhone nie ma `beforeinstallprompt` — instrukcja
+  „Udostępnij → Do ekranu początkowego” (`openInstallHint`, raz po zalogowaniu: `jl_install_hint`, potem menu konta).
+- Pola tekstowe na iOS mają 16 px (`@supports (-webkit-touch-callout: none)` na końcu `styles.css`) — mniej = Safari przybliża stronę.
+  Pola odpowiedzi (Neuro EN, luki, wpisywanie w teście) mają `autocorrect="off"`.
+- `--kb` = wysokość klawiatury z `visualViewport` (okna dialogowe nad klawiaturą). `apple-touch-icon.png` bez przezroczystości (iOS wypełnia ją czernią).
 
 ## Konwencje
 
