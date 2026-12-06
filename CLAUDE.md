@@ -115,7 +115,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **37**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **38**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,

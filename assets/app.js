@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=37";
-import { JLDB as DB } from "./supabase.js?v=37";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=37";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=37";
-import { STAT_LABS } from "./stats-lab.js?v=37";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=37";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=37";
-import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=37";
-import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=37";
+import { JLParsers as JLP } from "./parsers.js?v=38";
+import { JLDB as DB } from "./supabase.js?v=38";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=38";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=38";
+import { STAT_LABS } from "./stats-lab.js?v=38";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=38";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=38";
+import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=38";
+import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=38";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "37";
+const APP_VERSION = "38";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -1702,7 +1702,8 @@ function openNeuroBoard(id, mode = state.neuro.mode || "type") {
     else focusNeuroInput(n);
   }));
   const point = mode === "match", trans = mode === "trans";
-  $$(".nb-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
+  // Tylko przyciski trybu planszy — klasę nb-mode mają też zakładki Neuro / Zajęć 2 / Statystyki.
+  $$("#nb-modes .nb-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
   $$(".nb-type-only").forEach((el) => el.classList.toggle("hidden", mode !== "type"));
   $$(".nb-point-only").forEach((el) => el.classList.toggle("hidden", !point));
   $$(".nb-trans-only").forEach((el) => el.classList.toggle("hidden", !trans));
@@ -1875,7 +1876,7 @@ $("#nb-hints").addEventListener("change", (e) => {
   $("#nb-inputs").classList.toggle("show-hints", e.target.checked);
   $("#nb-point-pl").classList.toggle("hidden", !e.target.checked);
 });
-$$(".nb-mode").forEach((b) => b.addEventListener("click", () => {
+$$("#nb-modes .nb-mode").forEach((b) => b.addEventListener("click", () => {
   if (state.neuro.board && b.dataset.mode !== state.neuro.mode) openNeuroBoard(state.neuro.board.id, b.dataset.mode);
 }));
 $("#btn-nb-say").addEventListener("click", () => {
