@@ -8,17 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=36";
-import { JLDB as DB } from "./supabase.js?v=36";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=36";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=36";
-import { STAT_LABS } from "./stats-lab.js?v=36";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=36";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=36";
-import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=36";
+import { JLParsers as JLP } from "./parsers.js?v=37";
+import { JLDB as DB } from "./supabase.js?v=37";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=37";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=37";
+import { STAT_LABS } from "./stats-lab.js?v=37";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=37";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=37";
+import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=37";
+import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=37";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "36";
+const APP_VERSION = "37";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -151,6 +152,7 @@ function currentRoute() {
   const tab = document.body.dataset.tab || "mine";
   if (tab === "public") return "#/od-autora" + (state.pub.section === "exams" ? "/egzaminy" : "");
   if (tab === "audio") return "#/audio" + (audioView === "txt" ? "/txt" : "");
+  if (tab === "plan") return "#/plan";
   if (tab === "subjects") {
     if (curSubject === "psych") return "#/przedmioty/psychologia";
     if (curSubject === "neuro") return "#/przedmioty/psychologia/zajecia-1/" + NEURO_SLUGS[neuroView];
@@ -173,6 +175,7 @@ function parseRoute(hash) {
     case "nauka": return { kind: "gone" };
     case "od-autora": return { kind: "lib", tab: "public", section: p[1] === "egzaminy" ? "exams" : "main" };
     case "audio": return { kind: "lib", tab: "audio", view: p[1] === "txt" ? "txt" : "mp3" };
+    case "plan": return { kind: "lib", tab: "plan" };
     case "przedmioty":
       // Stary adres Neuro EN (przed przeniesieniem do „Intro to psychology”) nadal działa.
       if (p[1] === "neuro") return { kind: "lib", tab: "subjects", subj: "neuro", view: slugKey(NEURO_SLUGS, p[2]) || "boards" };
@@ -207,6 +210,8 @@ function applyLibRoute(r) {
   } else if (r.tab === "audio") {
     audioView = r.view || audioView;
     switchTab("audio");
+  } else if (r.tab === "plan") {
+    switchTab("plan");
   } else {
     switchTab("subjects");
     if (r.subj === "neuro") { neuroView = r.view; showSubject("neuro"); }
@@ -508,6 +513,126 @@ $("#btn-terms").addEventListener("click", openTermsModal);
 $("#btn-account").addEventListener("click", updateTermsMenu);
 updateTermsMenu();
 
+// ── PLAN ZAJĘĆ (zakładka „Plan”; dane w plan.js, godziny w czasie polskim) ────
+const PLAN_DAY = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
+const PLAN_MON = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+let _planTimer = 0;
+
+/** „za 25 min” / „za 2 h 10 min”. */
+function planIn(min) {
+  if (min < 60) return "za " + min + " min";
+  const h = Math.floor(min / 60), m = min % 60;
+  return "za " + h + " h" + (m ? " " + m + " min" : "");
+}
+/** „12–13 grudnia” / „31 stycznia” / „30 października – 1 listopada”. */
+function planRange(dates) {
+  const p = dates.map((d) => d.split("-").map(Number));
+  const [a, b] = [p[0], p[p.length - 1]];
+  if (dates.length === 1) return a[2] + " " + PLAN_MON[a[1] - 1];
+  return a[1] === b[1] ? a[2] + "–" + b[2] + " " + PLAN_MON[a[1] - 1] : a[2] + " " + PLAN_MON[a[1] - 1] + " – " + b[2] + " " + PLAN_MON[b[1] - 1];
+}
+/** Terminy zaliczeń/egzaminów z sesja.js przypadające na dzień zajęć z tego przedmiotu. */
+function planExams(c) {
+  return sesjaTerms().filter((t) => t.date === c.date && !t.task && t.subject.name === c.subject)
+    .map((t) => t.what + (t.time ? " · " + t.time : ""));
+}
+
+function planRowHtml(c, st, tag, examSeen) {
+  const exams = examSeen.has(c.date + c.key) ? [] : planExams(c);
+  if (exams.length) examSeen.add(c.date + c.key);
+  const cls = ["plan-row", c.lecture ? "is-lecture" : "is-class"];
+  if (c.off) cls.push("is-off");
+  if (st === "past") cls.push("is-past");
+  if (tag === "now") cls.push("is-now");
+  if (tag === "next") cls.push("is-next");
+  const flags = (c.off ? `<span class="plan-flag is-off">odwołane</span>` : "") +
+    (tag === "now" ? `<span class="plan-flag is-now">trwa</span>` : tag === "next" ? `<span class="plan-flag is-next">następne</span>` : "") +
+    exams.map((e) => `<span class="plan-flag is-exam">${escapeHtml(e)}</span>`).join("");
+  return `<li class="${cls.join(" ")}">` +
+    `<span class="plan-time"><b>${c.from}</b><small>${c.to}</small></span>` +
+    `<span class="plan-body">` +
+      `<span class="plan-subj">${escapeHtml(c.subject)}</span>` +
+      `<span class="plan-meta"><span class="plan-kind">${c.lecture ? "Wykład" : "Ćwiczenia"} ${c.no}</span>` +
+      `<span>${escapeHtml(c.room)}</span><span>${escapeHtml(c.who)}</span></span>` +
+      (c.note ? `<span class="plan-note">${escapeHtml(c.note)}</span>` : "") +
+      (flags ? `<span class="plan-flags">${flags}</span>` : "") +
+    `</span></li>`;
+}
+
+function renderPlan() {
+  const root = $("#plan-root");
+  const now = warsawNow();
+  const all = planClasses();
+  const live = all.filter((c) => !c.off);
+  const cur = live.find((c) => classState(c, now) === "now") || null;
+  const next = live.find((c) => classState(c, now) === "future") || null;
+
+  // Karta na górze: trwające albo najbliższe zajęcia.
+  let hero = "";
+  const h = cur || next;
+  if (h) {
+    const dd = dayDiff(now.date, h.date);
+    const when = cur ? h.from + "–" + h.to + " · koniec " + planIn(h.toMin - now.min)
+      : dd === 0 ? "dziś · " + h.from + "–" + h.to + " · " + planIn(h.fromMin - now.min)
+      : sesDate(h.date, { year: false }) + " · " + h.from + "–" + h.to + " · " + relDays(dd);
+    const todayLeft = live.filter((c) => c.date === now.date && classState(c, now) !== "past").length;
+    const todayEnd = live.filter((c) => c.date === now.date).map((c) => c.to).pop();
+    hero = `<div class="plan-hero${cur ? " is-now" : ""}">` +
+      `<span class="plan-hero-label">${cur ? "Trwa teraz" : "Następne zajęcia"}</span>` +
+      `<span class="plan-hero-subj">${escapeHtml(h.subject)}</span>` +
+      `<span class="plan-hero-when">${escapeHtml(when)}</span>` +
+      `<span class="plan-meta"><span class="plan-kind">${h.lecture ? "Wykład" : "Ćwiczenia"} ${h.no}</span><span>${escapeHtml(h.room)}</span><span>${escapeHtml(h.who)}</span></span>` +
+      (todayLeft && h.date === now.date ? `<span class="plan-hero-today">Dziś jeszcze ${todayLeft} ${todayLeft === 1 ? "blok" : todayLeft < 5 ? "bloki" : "bloków"} zajęć · koniec o ${todayEnd}</span>` : "") +
+      `</div>`;
+  } else {
+    hero = `<div class="plan-hero"><span class="plan-hero-label">Koniec zajęć</span><span class="plan-hero-subj">Semestr zimowy — wszystkie zjazdy za nami</span>` +
+      `<span class="plan-hero-when">Sesja ${sesDate(SESJA.main[0], { weekday: false, year: false })}–${sesDate(SESJA.main[1], { weekday: false })}</span></div>`;
+  }
+
+  const examSeen = new Set();
+  const weekendHtml = (w) => {
+    const last = w.dates[w.dates.length - 1];
+    const past = last < now.date;
+    const dd = dayDiff(now.date, w.dates[0]);
+    const isCur = !past && dd <= 0;
+    const rel = past ? "" : isCur ? "teraz" : relDays(dd);
+    let html = `<section class="plan-wk${isCur ? " is-current" : ""}${past ? " is-past" : ""}">` +
+      `<header class="plan-wk-head"><span class="plan-wk-title">Zjazd ${w.no} <small>${planRange(w.dates)}</small></span>` +
+      (rel ? `<span class="plan-wk-rel">${rel}</span>` : "") + `</header>`;
+    for (const date of w.dates) {
+      const [y, m, d] = date.split("-").map(Number);
+      const wd = new Date(y, m - 1, d).getDay();
+      const items = w.classes.filter((c) => c.date === date);
+      const isToday = date === now.date;
+      html += `<div class="plan-day${isToday ? " is-today" : ""}"><h4 class="plan-day-head">${PLAN_DAY[wd]} ${d} ${PLAN_MON[m - 1]}` +
+        (isToday ? ` <span class="plan-flag is-now">dziś</span>` : "") + `</h4><ul class="plan-list">` +
+        items.map((c) => planRowHtml(c, classState(c, now), c === cur ? "now" : c === next && !cur ? "next" : "", examSeen)).join("") +
+        `</ul></div>`;
+    }
+    return html + `</section>`;
+  };
+
+  const weekends = planWeekends(all);
+  const done = weekends.filter((w) => w.dates[w.dates.length - 1] < now.date);
+  const ahead = weekends.filter((w) => w.dates[w.dates.length - 1] >= now.date);
+  root.innerHTML =
+    `<div class="plan-head"><h3 class="plan-title">${escapeHtml(PLAN.title)}</h3>` +
+    `<span class="plan-sub">${escapeHtml(PLAN.term)} · ${ahead.length ? "zostało zjazdów: " + ahead.length : "zajęcia zakończone"}</span></div>` +
+    hero +
+    `<p class="plan-legend"><span class="plan-kind is-lecture">Wykład</span> cały rok · <span class="plan-kind is-class">Ćwiczenia</span> grupa 2 · godziny czasu polskiego</p>` +
+    ahead.map(weekendHtml).join("") +
+    (done.length ? `<details class="plan-done"><summary>Minione zjazdy (${done.length})</summary>${done.map(weekendHtml).join("")}</details>` : "") +
+    `<p class="ses-note">Plan z ${sesDate(PLAN.updated, { weekday: false })}. Zmiany sal i odwołania sprawdzaj w ` +
+    `<a href="https://wns.ug.edu.pl/wydzial/instytuty-wns/instytut-psychologii/ogloszenia-dla-studentow-zaocznych" target="_blank" rel="noopener noreferrer">ogłoszeniach WNS</a>.</p>`;
+
+  // Odświeżanie co minutę, dopóki zakładka jest otwarta (trwa / następne / odliczanie).
+  clearInterval(_planTimer);
+  _planTimer = setInterval(() => {
+    if (document.body.dataset.tab !== "plan" || document.body.dataset.screen !== "screen-library") return clearInterval(_planTimer);
+    if (!document.hidden) { const open = root.querySelector(".plan-done")?.open; renderPlan(); if (open) root.querySelector(".plan-done").open = true; }
+  }, 60000);
+}
+
 // ── Reset hasła ───────────────────────────────────────────────────────────────
 $("#btn-forgot").addEventListener("click", async () => {
   const email = $("#auth-email").value.trim();
@@ -580,10 +705,12 @@ function switchTab(tab) {
   $("#tab-public").classList.toggle("hidden", tab !== "public");
   $("#tab-audio").classList.toggle("hidden", tab !== "audio");
   $("#tab-subjects").classList.toggle("hidden", tab !== "subjects");
+  $("#tab-plan").classList.toggle("hidden", tab !== "plan");
   setLibStatus("");
   if (tab === "mine") loadMy();
   else if (tab === "audio") showAudioView(audioView);
   else if (tab === "subjects") showSubject(null);
+  else if (tab === "plan") renderPlan();
   else loadPublic();
   scheduleSync();
 }

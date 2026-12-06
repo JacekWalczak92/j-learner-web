@@ -40,6 +40,7 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   Wymaga uruchomienia sekcji SKRZYNKA „NA TELEFON” z `supabase/schema.sql`.
 - **Menu konta** — kółko z inicjałem w prawym górnym rogu: e-mail, **Dysk Jacka** i **Dysk roku**
   (foldery na Google Drive), **Ważne linki** (Portal studenta, Euczelnia, Plan zajęć, Ogłoszenia WNS dla zaocznych, Zasoby online UG), **Terminy sesji** (prosta tabela: przedmiot, co trzeba zdać i kiedy — data, „w sesji” albo „brak”; dane w `assets/sesja.js`)
+- **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy zaliczeń z „Terminów sesji”; dane w `assets/plan.js`
   i **Wyloguj**.
 - **Wygląd (v29)** — szata „Żywa”: kolorowe karty (foldery turkusowe, testy fioletowe, fiszki
   bursztynowe), wypukłe przyciski, jeden zestaw ikon SVG, czcionka Plus Jakarta Sans dołączona

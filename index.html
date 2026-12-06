@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=36" />
+  <link rel="stylesheet" href="assets/styles.css?v=37" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -134,6 +134,7 @@
         <button class="source-tab" role="tab" data-tab="public"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span>Od autora</span></button>
         <button class="source-tab" role="tab" data-tab="audio"><svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg><span>Audio</span></button>
         <button class="source-tab" role="tab" data-tab="subjects"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Przedmioty</span></button>
+        <button class="source-tab" role="tab" data-tab="plan"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span class="tab-long">Plan zajęć</span><span class="tab-short">Plan</span></button>
       </div>
       <p id="lib-status" class="status lib-status" role="status" aria-live="polite"></p>
 
@@ -209,6 +210,10 @@
           <div id="txt-list"></div>
           <p id="txt-empty" class="lib-empty hidden">Brak tekstów. W aplikacji mobilnej (AI Lab) przy podsumowaniu słownym albo notatce wybierz „Wyślij TXT do J-Learner web”.</p>
         </div>
+      </div>
+
+      <div id="tab-plan" class="hidden">
+        <div id="plan-root" class="plan"></div>
       </div>
 
       <div id="tab-subjects" class="hidden">
@@ -653,6 +658,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=36"></script>
+  <script type="module" src="assets/app.js?v=37"></script>
 </body>
 </html>
