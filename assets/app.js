@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=41";
-import { JLDB as DB } from "./supabase.js?v=41";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=41";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=41";
-import { STAT_LABS } from "./stats-lab.js?v=41";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=41";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=41";
-import { SESJA, sesjaTerms, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=41";
-import { PLAN, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=41";
+import { JLParsers as JLP } from "./parsers.js?v=42";
+import { JLDB as DB } from "./supabase.js?v=42";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=42";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=42";
+import { STAT_LABS } from "./stats-lab.js?v=42";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=42";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=42";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=42";
+import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=42";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "41";
+const APP_VERSION = "42";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -42,6 +42,7 @@ const state = {
     lastFolders: [], lastMaterials: [], // ostatnio pobrane dane bieżącego widoku (filtr bez refetch)
   },
   pub: { items: [], query: "", section: "main" },
+  terms: { list: [], loaded: false, fallback: false, err: "" }, // wspólne terminy (shared_terms)
   isAdmin: false, // konto autora (app_authors) — może usuwać materiały, MP3 i TXT „Od autora”
   audio: { items: [], query: "", current: null, queue: [] },
   texts: { items: [], query: "", cache: new Map() }, // TXT dla ElevenReadera (treść w cache po id)
@@ -356,6 +357,7 @@ async function enterApp() {
   setRootLibraryView();
   state.my._dirty = true;
   state.isAdmin = await DB.isAuthor();
+  loadTerms(); // w tle: plakietka w menu konta + terminy w planie
   showScreen("screen-library");
   await seedDefaultFolders();
   _navReady = true;
@@ -423,6 +425,7 @@ function doSignOut() {
   closeAccountMenu();
   stopAudio();
   state.isAdmin = false;
+  state.terms = { list: [], loaded: false, fallback: false, err: "" };
   state.texts = { items: [], query: "", cache: new Map() };
   DB.signOut();
   $("#user-box").classList.add("hidden");
@@ -452,17 +455,38 @@ document.addEventListener("click", (e) => { if (!e.target.closest("#user-box")) 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAccountMenu(); });
 $("#auth-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") doSignIn(); });
 
-// ── TERMINY SESJI (menu konta → okno z tabelą przedmiotów; dane w sesja.js) ───
+// ── TERMINY (menu konta → okno; wspólna tabela shared_terms, zapasowo stara lista z sesja.js) ──
 const SES_RANGE = (a, b) => sesDate(a, { weekday: false, year: false }) + "–" + sesDate(b, { weekday: false });
-const SES_SHORT = (iso) => { const p = dateParts(iso); return p.day + " " + p.mon; };
+const TERM_WHEN = { date: "W wybranym dniu", session: "W sesji — dzień jeszcze nieznany", tbd: "Jeszcze nie wiadomo" };
 
-/** Najbliższy przyszły termin z datą (bez zadań) albo null. */
+/** Pobiera terminy z bazy; gdy się nie da (brak sieci / tabeli), pokazuje starą listę z sesja.js. */
+async function loadTerms() {
+  try {
+    state.terms = { list: (await DB.listTerms()) || [], loaded: true, fallback: false, err: "" };
+  } catch (e) {
+    state.terms = { list: sesjaFallbackTerms(), loaded: true, fallback: true, err: e.message || "" };
+  }
+  updateTermsMenu();
+  if (document.body.dataset.tab === "plan" && document.body.dataset.screen === "screen-library") renderPlan();
+  return state.terms.list;
+}
+const termsList = () => (state.terms.loaded ? state.terms.list : sesjaFallbackTerms());
+const canEditTerm = (t) => !state.terms.fallback && (state.isAdmin || (t.user_id && t.user_id === DB.getUserId()));
+
+/** Podpis autora: zapamiętany na tym urządzeniu albo z własnych wpisów. */
+function termNick() {
+  const uid = DB.getUserId();
+  return localStorage.getItem("jl_nick:" + uid) ||
+    (termsList().find((t) => t.user_id === uid && t.author_name) || {}).author_name || "";
+}
+
+/** Najbliższy przyszły termin z datą albo null. */
 function nextSesjaTerm() {
-  return sesjaTerms().filter((t) => t.date && !t.task && daysUntil(t.date) >= 0)
+  return termsList().filter((t) => t.date && daysUntil(t.date) >= 0)
     .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 }
 
-/** Podpis pod „Terminy sesji” w menu konta + plakietka z liczbą dni. */
+/** Podpis pod „Terminy” w menu konta + plakietka z liczbą dni. */
 function updateTermsMenu() {
   const n = nextSesjaTerm();
   const badge = $("#terms-badge");
@@ -476,46 +500,142 @@ function updateTermsMenu() {
   } else if (daysUntil(SESJA.retake[1]) >= 0) {
     $("#terms-next").textContent = "sesja " + SES_RANGE(SESJA.main[0], SESJA.main[1]) + ", poprawki do " + sesDate(SESJA.retake[1], { weekday: false, year: false });
   } else {
-    $("#terms-next").textContent = SESJA.title.toLowerCase() + " — zakończona";
+    $("#terms-next").textContent = "egzaminy, zaliczenia, deadline’y";
   }
 }
 
-/** Wiersze tabeli: jeden na przedmiot, posortowane — z datą, w sesji, bez terminu, minione. Zadania pomijamy. */
-function sesjaRows() {
-  const names = new Map();
-  for (const s of SESJA.subjects) names.set(s.name, (names.get(s.name) || 0) + 1);
-  const rows = SESJA.subjects.map((s) => {
-    const terms = s.terms.filter((t) => !t.task);
-    const future = terms.filter((t) => t.date && daysUntil(t.date) >= 0).map((t) => t.date).sort();
-    const dated = terms.filter((t) => t.date).map((t) => t.date).sort();
-    const date = future[0] || null;
-    // grupa sortowania: 0 = z datą, 1 = w sesji, 2 = bez terminu, 3 = minęło
-    const group = date ? 0 : terms.some((t) => t.session) ? 1 : terms.some((t) => t.tbd) ? 2 : 3;
-    const oneDay = new Set(dated).size <= 1;
-    const what = terms.map((t) => t.what + (t.date && !oneDay ? " " + SES_SHORT(t.date) : "") + (t.time ? " · " + t.time : "")).join(" + ");
-    const name = s.name + (names.get(s.name) > 1 ? " (" + s.kind + ")" : "");
-    return { name, what, date, group, last: dated[dated.length - 1] };
-  });
-  return rows.sort((a, b) => a.group - b.group || (a.date || "").localeCompare(b.date || "")).filter((r) => r.what);
+function termRowHtml(t) {
+  const d = t.date ? daysUntil(t.date) : null;
+  const p = t.date ? dateParts(t.date) : null;
+  const date = p ? `<span class="tm-date${d >= 0 && d <= 7 ? " is-soon" : ""}"><b>${p.day}</b><small>${p.mon}</small></span>`
+    : `<span class="tm-date is-open"><small>${t.in_session ? "w sesji" : "brak"}</small></span>`;
+  const dup = t.what && [t.kind, termKindLabel(t.kind).toLowerCase()].includes(t.what.trim().toLowerCase()); // „egzamin” obok plakietki „Egzamin”
+  const what = [dup ? "" : t.what, t.hour].filter(Boolean).join(" · ");
+  const rel = d === null ? "" : d >= 0 ? relDays(d) : "";
+  const by = t.author_name ? "dodał(a) " + t.author_name + (t.updated_by_name && t.updated_by_name !== t.author_name ? " · zmienił(a) " + t.updated_by_name : "") : "";
+  return `<li class="tm-row${d !== null && d < 0 ? " is-past" : ""}" data-id="${escapeHtml(t.id)}">${date}` +
+    `<span class="tm-body"><span class="tm-subj">${escapeHtml(t.subject)}</span>` +
+    `<span class="tm-what"><span class="tm-kind is-${escapeHtml(t.kind)}">${escapeHtml(termKindLabel(t.kind))}</span>` +
+    (what ? `<span>${escapeHtml(what)}</span>` : "") + (rel ? `<span class="tm-rel${d <= 7 ? " is-soon" : ""}">${escapeHtml(rel)}</span>` : "") + `</span>` +
+    (t.note ? `<span class="tm-note">${escapeHtml(t.note)}</span>` : "") +
+    (by ? `<span class="tm-by">${escapeHtml(by)}</span>` : "") + `</span>` +
+    (canEditTerm(t) ? `<button class="icon-btn tm-edit" type="button" data-edit title="Edytuj" aria-label="Edytuj termin">${ico("edit")}</button>` : "") +
+    `</li>`;
 }
 
-function openTermsModal() {
+function renderTermsList(body) {
+  const all = termsList();
+  $("#modal-close").classList.remove("hidden");
+  const dated = all.filter((t) => t.date).sort((a, b) => a.date.localeCompare(b.date) || (a.hour || "").localeCompare(b.hour || ""));
+  const ahead = dated.filter((t) => daysUntil(t.date) >= 0);
+  const past = dated.filter((t) => daysUntil(t.date) < 0).reverse();
+  const sess = all.filter((t) => !t.date && t.in_session);
+  const tbd = all.filter((t) => !t.date && !t.in_session);
+  const group = (title, items) => items.length ? `<h4 class="tm-group">${title}</h4><ul class="tm-list">${items.map(termRowHtml).join("")}</ul>` : "";
+  body.innerHTML =
+    `<div class="tm-actions">` +
+      (state.terms.fallback ? "" : `<button class="btn btn-primary btn-sm" type="button" data-add>${ico("plus")}Dodaj termin</button>`) +
+      (dated.length ? `<button class="btn btn-ghost btn-sm" type="button" data-ics>${ico("download")}Do kalendarza (.ics)</button>` : "") +
+    `</div>` +
+    (state.terms.fallback ? `<p class="tm-warn">${ico("alert")}Nie udało się pobrać wspólnych terminów${state.terms.err ? " (" + escapeHtml(state.terms.err) + ")" : ""}. Pokazuję zapisaną listę z 16.11 — bez dodawania i edycji.</p>` : "") +
+    (all.length ? "" : `<p class="tm-empty">Nie ma jeszcze żadnych terminów. Dodaj pierwszy — zobaczą go wszyscy.</p>`) +
+    group("Najbliższe", ahead) + group("W sesji — dzień jeszcze nieznany", sess) + group("Bez terminu", tbd) +
+    (past.length ? `<details class="tm-past"><summary>Minione (${past.length})</summary><ul class="tm-list">${past.map(termRowHtml).join("")}</ul></details>` : "") +
+    `<p class="ses-note">Sesja ${SES_RANGE(SESJA.main[0], SESJA.main[1])} · poprawki ${SES_RANGE(SESJA.retake[0], SESJA.retake[1])}. ` +
+    `Terminy dodają wszyscy zalogowani — w razie wątpliwości sprawdź w <a href="https://wns.ug.edu.pl/wydzial/instytuty-wns/instytut-psychologii/ogloszenia-dla-studentow-zaocznych" target="_blank" rel="noopener noreferrer">ogłoszeniach WNS</a>.</p>`;
+  body.querySelector("[data-add]")?.addEventListener("click", () => renderTermForm(body, null));
+  body.querySelector("[data-ics]")?.addEventListener("click", downloadTermsIcs);
+  for (const b of body.querySelectorAll("[data-edit]")) {
+    const id = b.closest("[data-id]").dataset.id;
+    b.addEventListener("click", () => renderTermForm(body, all.find((t) => t.id === id)));
+  }
+}
+
+function renderTermForm(body, t) {
+  const editing = !!t;
+  t = t || { subject: "", kind: "egzamin", what: "", date: null, in_session: false, hour: "", note: "" };
+  const when = t.date ? "date" : t.in_session ? "session" : editing ? "tbd" : "date";
+  const subjects = [...new Set([...Object.values(SUBJ), ...termsList().map((x) => x.subject)])].sort((a, b) => a.localeCompare(b, "pl"));
+  const nick = termNick();
+  body.innerHTML =
+    `<form class="tm-form" novalidate>` +
+    `<label class="field"><span>Przedmiot</span><input class="text-input" name="subject" list="tm-subjects" maxlength="120" required value="${escapeHtml(t.subject)}" placeholder="zacznij pisać albo wybierz z listy" autocomplete="off" /></label>` +
+    `<datalist id="tm-subjects">${subjects.map((s) => `<option value="${escapeHtml(s)}"></option>`).join("")}</datalist>` +
+    `<label class="field"><span>Rodzaj</span><select class="text-input" name="kind">${TERM_KINDS.map((k) => `<option value="${k.key}"${k.key === t.kind ? " selected" : ""}>${k.label}</option>`).join("")}</select></label>` +
+    `<label class="field"><span>Co dokładnie <small>(opcjonalnie)</small></span><input class="text-input" name="what" maxlength="200" value="${escapeHtml(t.what)}" placeholder="np. oddać esej, kolokwium z rozdz. 1–3" /></label>` +
+    `<label class="field"><span>Kiedy</span><select class="text-input" name="when">${Object.entries(TERM_WHEN).map(([k, v]) => `<option value="${k}"${k === when ? " selected" : ""}>${v}</option>`).join("")}</select></label>` +
+    `<div class="tm-form-row" data-daterow>` +
+      `<label class="field"><span>Data</span><input class="text-input" type="date" name="date" value="${escapeHtml(t.date || "")}" /></label>` +
+      `<label class="field"><span>Godzina <small>(opcjonalnie)</small></span><input class="text-input" name="hour" maxlength="20" value="${escapeHtml(t.hour)}" placeholder="np. 8:00 albo do 23:59" /></label>` +
+    `</div>` +
+    `<label class="field"><span>Notatka <small>(opcjonalnie)</small></span><textarea class="text-input" name="note" rows="2" maxlength="500" placeholder="forma, sala, link, co przynieść…">${escapeHtml(t.note)}</textarea></label>` +
+    (editing ? "" : `<label class="field"><span>Twój podpis <small>(widzą go inni)</small></span><input class="text-input" name="nick" maxlength="40" value="${escapeHtml(nick)}" placeholder="np. imię" autocomplete="nickname" /></label>`) +
+    `<p class="tm-err hidden" role="alert"></p>` +
+    `<div class="modal-btn-row">` +
+      (editing ? `<button class="btn btn-danger btn-sm tm-del" type="button" data-del>${ico("trash")}Usuń</button>` : "") +
+      `<button class="btn btn-ghost" type="button" data-cancel>Anuluj</button>` +
+      `<button class="btn btn-primary" type="submit">${editing ? "Zapisz" : "Dodaj"}</button>` +
+    `</div></form>`;
+  $("#modal-title").textContent = editing ? "Edytuj termin" : "Nowy termin";
+  $("#modal-close").classList.add("hidden"); // w formularzu: Anuluj / Zapisz
+  body.scrollTop = 0;
+  const f = body.querySelector("form");
+  const dateRow = body.querySelector("[data-daterow]");
+  const syncWhen = () => dateRow.classList.toggle("hidden", f.when.value !== "date");
+  f.when.addEventListener("change", syncWhen);
+  syncWhen();
+  const back = () => { $("#modal-title").textContent = "Terminy"; renderTermsList(body); body.scrollTop = 0; };
+  const fail = (msg) => { const e = body.querySelector(".tm-err"); e.textContent = msg; e.classList.remove("hidden"); };
+  body.querySelector("[data-cancel]").addEventListener("click", back);
+  body.querySelector("[data-del]")?.addEventListener("click", async () => {
+    if (!(await modalConfirm("Usunąć termin?", t.subject + (t.what ? " · " + t.what : "") + " zniknie u wszystkich.", { danger: true, okLabel: "Usuń" }))) return openTermsModal();
+    try { await DB.deleteTerm(t.id); showToast("Termin usunięty.", "ok"); } catch (e) { showToast(e.message, "err"); }
+    await loadTerms();
+    openTermsModal({ reload: false });
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const subject = f.subject.value.trim();
+    if (!subject) return fail("Wpisz przedmiot."), f.subject.focus();
+    if (f.when.value === "date" && !f.date.value) return fail("Wybierz datę albo zmień „Kiedy”."), f.date.focus();
+    const row = {
+      subject, kind: f.kind.value, what: f.what.value.trim(), note: f.note.value.trim(),
+      date: f.when.value === "date" ? f.date.value : null, in_session: f.when.value === "session",
+      hour: f.when.value === "date" ? f.hour.value.trim() : "",
+    };
+    const nickNow = f.nick ? f.nick.value.trim() : termNick();
+    if (f.nick) localStorage.setItem("jl_nick:" + DB.getUserId(), nickNow);
+    const btn = f.querySelector("[type=submit]");
+    btn.disabled = true;
+    try {
+      if (editing) await DB.updateTerm(t.id, { ...row, updated_by_name: nickNow });
+      else await DB.createTerm({ ...row, author_name: nickNow });
+      showToast(editing ? "Zapisano zmiany." : "Dodano termin — widzą go wszyscy.", "ok");
+      await loadTerms();
+      back();
+    } catch (err) { fail(err.message); btn.disabled = false; }
+  });
+  setTimeout(() => (editing ? f.what : f.subject).focus(), 30);
+}
+
+function downloadTermsIcs() {
+  const blob = new Blob([termsIcs(termsList())], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "j-learner-terminy.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  showToast("Pobrano plik .ics — otwórz go, żeby dodać terminy do kalendarza.", "ok");
+}
+
+function openTermsModal({ reload = true } = {}) {
   closeAccountMenu();
-  openModal("Terminy sesji — " + SESJA.title, (body) => {
-    const rows = sesjaRows();
-    body.innerHTML = `<div class="ses-table">` + rows.map((r) => {
-      const when = r.group === 0 ? SES_SHORT(r.date) : r.group === 1 ? "w sesji" : r.group === 2 ? "brak" : "minął";
-      const soon = r.group === 0 && daysUntil(r.date) <= 7;
-      return `<div class="ses-row${r.group ? " is-muted" : ""}${r.group === 3 ? " is-past" : ""}">` +
-        `<span class="ses-name">${escapeHtml(r.name)}</span>` +
-        `<span class="ses-when${soon ? " is-soon" : ""}">${escapeHtml(when)}</span>` +
-        `<span class="ses-what">${escapeHtml(r.what)}${r.group === 0 ? " · " + relDays(daysUntil(r.date)) : ""}</span></div>`;
-    }).join("") + `</div>` +
-      `<p class="ses-note">Sesja ${SES_RANGE(SESJA.main[0], SESJA.main[1])} · poprawki ${SES_RANGE(SESJA.retake[0], SESJA.retake[1])}. ` +
-      `„W sesji” = dzień jeszcze nieznany. <a href="https://wns.ug.edu.pl/wydzial/instytuty-wns/instytut-psychologii/ogloszenia-dla-studentow-zaocznych" target="_blank" rel="noopener noreferrer">Ogłoszenia WNS</a></p>`;
+  openModal("Terminy", (body) => {
+    renderTermsList(body);
+    if (reload) loadTerms().then(() => { if ($("#modal-box").classList.contains("modal-terms") && !body.querySelector("form")) renderTermsList(body); });
   }, { cls: "modal-terms" });
 }
-$("#btn-terms").addEventListener("click", openTermsModal);
+$("#btn-terms").addEventListener("click", () => openTermsModal());
 
 // ── Instalacja na ekranie początkowym (iPhone: tylko ręcznie przez „Udostępnij”) ──
 let _installPrompt = null; // Android/Chrome: natywne okno instalacji
@@ -589,10 +709,17 @@ function planRange(dates) {
   if (dates.length === 1) return a[2] + " " + PLAN_MON[a[1] - 1];
   return a[1] === b[1] ? a[2] + "–" + b[2] + " " + PLAN_MON[a[1] - 1] : a[2] + " " + PLAN_MON[a[1] - 1] + " – " + b[2] + " " + PLAN_MON[b[1] - 1];
 }
-/** Terminy zaliczeń/egzaminów z sesja.js przypadające na dzień zajęć z tego przedmiotu. */
+/** Wspólne terminy przypadające na dzień zajęć z tego przedmiotu. „(wykład)”/„(ćwiczenia)” w nazwie zawęża do rodzaju zajęć. */
 function planExams(c) {
-  return sesjaTerms().filter((t) => t.date === c.date && !t.task && t.subject.name === c.subject)
-    .map((t) => t.what + (t.time ? " · " + t.time : ""));
+  const name = c.subject.toLowerCase();
+  return termsList().filter((t) => {
+    if (t.date !== c.date) return false;
+    const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(t.subject);
+    if ((m ? m[1] : t.subject).trim().toLowerCase() !== name) return false;
+    if (m && /wykład/i.test(m[2])) return c.lecture;
+    if (m && /ćwicz/i.test(m[2])) return !c.lecture;
+    return true;
+  }).map((t) => (t.what || termKindLabel(t.kind)) + (t.hour ? " · " + t.hour : ""));
 }
 
 function planRowHtml(c, st, tag, examSeen) {

@@ -39,8 +39,8 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   Ponowne wysłanie aktualizuje materiał w telefonie (postęp niezmienionych kart zostaje).
   Wymaga uruchomienia sekcji SKRZYNKA „NA TELEFON” z `supabase/schema.sql`.
 - **Menu konta** — kółko z inicjałem w prawym górnym rogu: e-mail, **Dysk Jacka** i **Dysk roku**
-  (foldery na Google Drive), **Ważne linki** (Portal studenta, Euczelnia, Plan zajęć, Ogłoszenia WNS dla zaocznych, Zasoby online UG, Ebooki online), **Terminy sesji** (prosta tabela: przedmiot, co trzeba zdać i kiedy — data, „w sesji” albo „brak”; dane w `assets/sesja.js`)
-- **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy zaliczeń z „Terminów sesji”; dane w `assets/plan.js`.
+  (foldery na Google Drive), **Ważne linki** (Portal studenta, Euczelnia, Plan zajęć, Ogłoszenia WNS dla zaocznych, Zasoby online UG, Ebooki online), **Terminy** — wspólna lista egzaminów, zaliczeń, kolokwiów i deadline’ów: każdy zalogowany dodaje terminy (przedmiot, rodzaj, data albo „w sesji”/„brak”, godzina, notatka) i edytuje swoje, admin poprawia i usuwa każdy; widać, kto dodał i kto zmienił; odliczanie dni, minione zwinięte, przycisk „Do kalendarza (.ics)”. Dane w tabeli Supabase `shared_terms` (`supabase/terminy.sql`); bez połączenia pokazuje się stara lista z `assets/sesja.js`
+- **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy z „Terminów” (wspólnej listy); dane w `assets/plan.js`.
   „Dodaj do Kalendarza” subskrybuje `plan-gr2.ics` (iPhone: `webcal://`, inne: Kalendarz Google), więc zmiany planu same trafiają do kalendarza; „Plik .ics” pobiera jednorazowo
   i **Wyloguj**.
 - **Wygląd (v29)** — szata „Żywa”: kolorowe karty (foldery turkusowe, testy fioletowe, fiszki

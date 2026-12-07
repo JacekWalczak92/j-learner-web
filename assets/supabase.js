@@ -3,7 +3,7 @@
 //  Eksportuje JLDB. Tokeny trzymane w localStorage (logowanie trwałe).
 // ============================================================================
 
-import { JL_CONFIG } from "./config.js?v=41";
+import { JL_CONFIG } from "./config.js?v=42";
 
 const CFG = JL_CONFIG || {};
 const SB_URL = (CFG.supabaseUrl || "").replace(/\/+$/, "");
@@ -391,8 +391,29 @@ function deleteText(id) {
   return deleteChecked("/text_files?id=eq." + encodeURIComponent(id));
 }
 
+// ── Wspólne terminy (tabela shared_terms; każdy zalogowany dodaje, edytuje swoje, admin wszystkie) ──
+function listTerms() {
+  return rest("/shared_terms?select=*&order=date.asc.nullslast,created_at.asc");
+}
+function createTerm(t) {
+  return rest("/shared_terms", { method: "POST", prefer: "return=representation", body: t })
+    .then((r) => (Array.isArray(r) ? r[0] : r));
+}
+async function updateTerm(id, patch) {
+  const r = await rest("/shared_terms?id=eq." + encodeURIComponent(id), { method: "PATCH", prefer: "return=representation", body: patch });
+  if (!Array.isArray(r) || !r.length) throw new Error("Brak uprawnień do zmiany tego terminu.");
+  return r[0];
+}
+function deleteTerm(id) {
+  return deleteChecked("/shared_terms?id=eq." + encodeURIComponent(id));
+}
+
 export const JLDB = {
   isAuthor,
+  listTerms,
+  createTerm,
+  updateTerm,
+  deleteTerm,
   isConfigured,
   setSessionExpiredHandler,
   requestPasswordReset,
