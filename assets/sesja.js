@@ -1,6 +1,8 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  Terminy sesji — dane z wydruku „Sesja — Semestr zimowy (III)” (16.11.2026).
-//  Nowy semestr = podmień obiekt SESJA (daty ISO, rrrr-mm-dd). UI w app.js (TERMINY SESJI, tabela przedmiotów).
+//  Terminy — od v42 wspólne, w tabeli Supabase shared_terms (supabase/terminy.sql; każdy zalogowany
+//  dodaje, edytuje swoje, admin wszystkie). UI w app.js (sekcja TERMINY). Tu zostają: daty sesji
+//  (SESJA.main/retake), rodzaje terminów (TERM_KINDS), plik .ics (termsIcs) i stara lista z wydruku
+//  „Sesja — Semestr zimowy (III)” (16.11.2026) — pokazywana tylko, gdy bazy nie da się odczytać (sesjaFallbackTerms).
 //  Termin: { what, date?, time?, form?, session?: true (w sesji, termin nieustalony),
 //            tbd?: true (brak wpisanego terminu), task?: "treść zadania" }.
 //  Kolizje (≥ 2 terminy jednego dnia) liczy sesjaCollisions().
@@ -57,6 +59,74 @@ export const SESJA = {
 /** Wszystkie terminy jako płaska lista { ...term, subject }. */
 export function sesjaTerms(s = SESJA) {
   return s.subjects.flatMap((sub) => sub.terms.map((t) => ({ ...t, subject: sub })));
+}
+
+/** Rodzaje terminów (jak w kolumnie kind w shared_terms). */
+export const TERM_KINDS = [
+  { key: "egzamin", label: "Egzamin" },
+  { key: "zaliczenie", label: "Zaliczenie" },
+  { key: "kolokwium", label: "Kolokwium" },
+  { key: "deadline", label: "Deadline / zadanie" },
+  { key: "projekt", label: "Projekt / prezentacja" },
+  { key: "inne", label: "Inne" },
+];
+export const termKindLabel = (k) => (TERM_KINDS.find((x) => x.key === k) || TERM_KINDS[TERM_KINDS.length - 1]).label;
+
+/** Stara lista z sesja.js w kształcie wierszy shared_terms (zapasowo, bez bazy). Zadania pomijamy. */
+export function sesjaFallbackTerms(s = SESJA) {
+  const cnt = new Map();
+  for (const sub of s.subjects) cnt.set(sub.name, (cnt.get(sub.name) || 0) + 1);
+  const kindOf = (w) => /egzamin/.test(w) ? "egzamin" : /zalicz/.test(w) ? "zaliczenie" : /projekt|prezent/.test(w) ? "projekt" : "inne";
+  let n = 0;
+  return s.subjects.flatMap((sub) => sub.terms.filter((t) => !t.task).map((t) => ({
+    id: "local-" + (n++), user_id: null, author_name: "", updated_by_name: "",
+    subject: sub.name + (cnt.get(sub.name) > 1 ? " (" + sub.kind.replace(/ A$/, "") + ")" : ""),
+    kind: kindOf(t.what), what: t.what, date: t.date || null, in_session: !!t.session,
+    hour: t.time || "", note: t.form || "", created_at: s.printed, updated_at: s.printed,
+  })));
+}
+
+/** Plik .ics z terminami mających datę (godzina → wydarzenie 1 h, bez godziny → cały dzień). */
+export function termsIcs(terms, now = new Date()) {
+  const esc = (v) => String(v).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const enc = new TextEncoder();
+  const fold = (line) => { // RFC 5545: linie ≤ 75 bajtów UTF-8
+    const out = []; let cur = "", len = 0;
+    for (const ch of line) {
+      const b = enc.encode(ch).length;
+      if (len + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; len = 0; }
+      cur += ch; len += b;
+    }
+    out.push(cur);
+    return out.join("\r\n ");
+  };
+  const d8 = (iso) => iso.replace(/-/g, "");
+  const nextDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + 1)); return x.toISOString().slice(0, 10); };
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//J-Learner//Terminy//PL", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:J-Learner · terminy", "X-WR-TIMEZONE:Europe/Warsaw",
+    "BEGIN:VTIMEZONE", "TZID:Europe/Warsaw",
+    "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+    "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
+    "END:VTIMEZONE",
+  ];
+  for (const t of terms) {
+    if (!t.date) continue;
+    const hm = /^(\d{1,2})[:.](\d{2})/.exec(t.hour || "");
+    lines.push("BEGIN:VEVENT", "UID:" + t.id + "@j-learner-terminy", "DTSTAMP:" + stamp);
+    if (hm) {
+      const h = Number(hm[1]), m = hm[2], st = d8(t.date) + "T" + String(h).padStart(2, "0") + m + "00";
+      lines.push("DTSTART;TZID=Europe/Warsaw:" + st, "DTEND;TZID=Europe/Warsaw:" + d8(t.date) + "T" + String(Math.min(h + 1, 23)).padStart(2, "0") + m + "00");
+    } else {
+      lines.push("DTSTART;VALUE=DATE:" + d8(t.date), "DTEND;VALUE=DATE:" + d8(nextDay(t.date)));
+    }
+    lines.push("SUMMARY:" + esc(t.kind.charAt(0).toUpperCase() + t.kind.slice(1) + ": " + t.subject + (t.what && !t.what.toLowerCase().startsWith(t.kind.slice(0, 6)) ? " · " + t.what : "")));
+    if (t.note) lines.push("DESCRIPTION:" + esc(t.note));
+    lines.push("TRANSP:TRANSPARENT", "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n") + "\r\n";
 }
 
 /** Daty, na które przypadają ≥ 2 terminy (bez zadań) → Map(data → liczba). */
