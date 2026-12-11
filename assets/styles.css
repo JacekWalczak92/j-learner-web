@@ -844,6 +844,27 @@ select.text-input {
 .eleven-guide ol { padding-left: 1.3em; display: grid; gap: 6px; }
 .eleven-links { color: var(--muted); font-size: 0.9rem; }
 .eleven-links a { color: var(--indigo); }
+/* Dodawanie tekstów (okno „Dodaj tekst”) */
+#txt-add-bar { margin-bottom: 10px; }
+.txt-add-modes { margin: 4px 0 12px; }
+.txt-add-pick { width: 100%; justify-content: center; }
+.txt-add-hint { margin: 8px 0 12px; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+.txt-add-hint:empty { display: none; }
+.txt-add-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
+.txt-add-list li {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.txt-add-list li.is-err { border-color: var(--bad); }
+.txt-add-name { font-weight: 700; overflow-wrap: anywhere; }
+.txt-add-meta { grid-row: 2; color: var(--muted); font-size: 0.82rem; }
+.txt-add-list li.is-err .txt-add-meta { color: var(--bad); }
+.txt-add-rm {
+  grid-row: 1 / span 2; grid-column: 2; width: 34px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+}
+.txt-add-rm:hover { background: var(--elevated); color: var(--ink); }
+.txt-add-area { min-height: 180px; }
 .modal-btn-row.txt-actions { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 12px; }
 .txt-preview {
   max-height: 55vh;

@@ -77,6 +77,7 @@ Edge Function `publish-material`).
   (tekst wprost w tabeli, ≤ 2 mln znaków), `size_chars`; upsert po `(user_id, folder, title)`.
   RLS jak w `audio_files` (swoje + autora). UI: zakładka Audio → przełącznik „TXT · ElevenReader”
   (`showAudioView`, `renderTexts`, lista bez treści, treść pobierana przy otwarciu).
+  „Dodaj tekst” (`openAddTexts`, `DB.upsertTexts`): pliki .txt/.md/.docx (`readDocxText` — ZIP przez `DecompressionStream`, bez bibliotek) albo wklejony tekst; upsert po `(user_id, folder, title)` jak z aplikacji.
 - `mobile_inbox` — skrzynka „📱 Na telefon”: `(user_id, material_id)` PK, `sent_at`; upsert z web
   (`sendToPhone`, akcje „Na telefon” / „Wyślij folder na telefon” w `app.js`). Aplikacja mobilna czyta swoje wpisy
   i pamięta lokalnie, które `sent_at` już pobrała (więc działa na kilku telefonach). RLS: tylko swoje wiersze,
@@ -115,7 +116,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **42**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **43**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,

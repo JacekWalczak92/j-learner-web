@@ -63,6 +63,10 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   jak słuchać ich w ElevenReaderze. Przy każdym pliku: podgląd, Udostępnij (na telefonie —
   prosto do ElevenReadera), Kopiuj tekst, Pobierz .txt, Usuń. Treść leży w tabeli
   `text_files` (sekcja TEKSTY w `supabase/schema.sql`), teksty autora widzą wszyscy zalogowani.
+  Przycisk **Dodaj tekst** dodaje teksty ze strony: pliki `.txt` / `.md` / `.docx` (kilka naraz;
+  na telefonie wprost z Dysku Google w oknie wyboru pliku, TXT w UTF-8 albo Windows-1250)
+  albo wklejony tekst, do wybranego folderu (podpowiadany z nazwy pliku AI Lab `<nazwa>_streszczenie_NN`).
+  Ten sam tytuł w tym samym folderze zastępuje tekst. Dodane przez konto autora widzą wszyscy.
 - **Przedmioty** — zakładka z przedmiotami: **Intro to psychology** (sekcje zajęć) i **Statystyka**.
   Intro to psychology → **Zajęcia 1: Neuro EN** (niżej) i **Zajęcia 2: Sensation & perception**
   (materiał z drugich ćwiczeń, po angielsku):
