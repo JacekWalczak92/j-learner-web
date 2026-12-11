@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=42" />
+  <link rel="stylesheet" href="assets/styles.css?v=43" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -199,6 +199,12 @@
         </div>
 
         <div id="audio-txt" class="hidden">
+          <div id="txt-add-bar" class="lib-bar">
+            <span class="lib-crumbs">Twoje teksty</span>
+            <div class="lib-actions">
+              <button id="btn-add-txt" class="btn btn-primary btn-sm" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj tekst</button>
+            </div>
+          </div>
           <details id="eleven-guide" class="eleven-guide" open>
             <summary>Jak słuchać tych tekstów w ElevenReaderze?</summary>
             <p>ElevenReader (aplikacja ElevenLabs) czyta tekst naturalnym lektorem — nie trzeba tworzyć MP3.
@@ -218,7 +224,7 @@
             <input id="txt-search" class="text-input lib-search" type="search" placeholder="Szukaj tekstów…" aria-label="Szukaj tekstów" />
           </div>
           <div id="txt-list"></div>
-          <p id="txt-empty" class="lib-empty hidden">Brak tekstów. W aplikacji mobilnej (AI Lab) przy podsumowaniu słownym albo notatce wybierz „Wyślij TXT do J-Learner web”.</p>
+          <p id="txt-empty" class="lib-empty hidden">Brak tekstów. W aplikacji mobilnej (AI Lab) przy podsumowaniu słownym albo notatce wybierz „Wyślij TXT do J-Learner web” albo dodaj plik tutaj przyciskiem „Dodaj tekst”.</p>
         </div>
       </div>
 
@@ -668,6 +674,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=42"></script>
+  <script type="module" src="assets/app.js?v=43"></script>
 </body>
 </html>

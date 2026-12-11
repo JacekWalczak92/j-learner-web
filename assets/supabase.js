@@ -3,7 +3,7 @@
 //  Eksportuje JLDB. Tokeny trzymane w localStorage (logowanie trwałe).
 // ============================================================================
 
-import { JL_CONFIG } from "./config.js?v=42";
+import { JL_CONFIG } from "./config.js?v=43";
 
 const CFG = JL_CONFIG || {};
 const SB_URL = (CFG.supabaseUrl || "").replace(/\/+$/, "");
@@ -390,6 +390,20 @@ async function getTextContent(id) {
 function deleteText(id) {
   return deleteChecked("/text_files?id=eq." + encodeURIComponent(id));
 }
+/** Zapis tekstów wprost ze strony (plik z dysku / wklejony tekst). Klucz jak w aplikacji
+ *  mobilnej: (user_id, folder, title) — ten sam tytuł w tym samym folderze nadpisuje.
+ *  rows: [{ title, folder, content }]. Teksty konta autora widzą wszyscy (RLS). */
+async function upsertTexts(rows) {
+  const uid = getUserId();
+  for (const r of rows) {
+    const content = String(r.content || "").trim();
+    await rest("/text_files?on_conflict=user_id,folder,title", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: [{ user_id: uid, title: r.title, folder: r.folder || "", content: content + "\n", size_chars: content.length }],
+    });
+  }
+}
 
 // ── Wspólne terminy (tabela shared_terms; każdy zalogowany dodaje, edytuje swoje, admin wszystkie) ──
 function listTerms() {
@@ -445,4 +459,5 @@ export const JLDB = {
   listTexts,
   getTextContent,
   deleteText,
+  upsertTexts,
 };

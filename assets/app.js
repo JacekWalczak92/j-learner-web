@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=42";
-import { JLDB as DB } from "./supabase.js?v=42";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=42";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=42";
-import { STAT_LABS } from "./stats-lab.js?v=42";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=42";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=42";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=42";
-import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=42";
+import { JLParsers as JLP } from "./parsers.js?v=43";
+import { JLDB as DB } from "./supabase.js?v=43";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=43";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=43";
+import { STAT_LABS } from "./stats-lab.js?v=43";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=43";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=43";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=43";
+import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=43";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "42";
+const APP_VERSION = "43";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -1441,6 +1441,7 @@ async function txtAction(t, what) {
 }
 
 function renderTexts(allItems) {
+  $("#txt-add-bar .lib-crumbs").textContent = state.isAdmin ? "Twoje teksty · widzą wszyscy" : "Twoje teksty";
   const query = state.texts.query;
   const items = allItems.filter((t) => matchesQuery(t.title, query) || matchesQuery(t.folder, query));
   const box = $("#txt-list");
@@ -1448,7 +1449,7 @@ function renderTexts(allItems) {
   const empty = $("#txt-empty");
   empty.textContent = query && allItems.length > 0
     ? "Nic nie pasuje do wyszukiwania."
-    : "Brak tekstów. W aplikacji mobilnej (AI Lab) przy podsumowaniu słownym albo notatce wybierz „Wyślij TXT do J-Learner web”.";
+    : "Brak tekstów. W aplikacji mobilnej (AI Lab) wybierz „Wyślij TXT do J-Learner web” albo dodaj plik tutaj przyciskiem „Dodaj tekst”.";
   empty.classList.toggle("hidden", items.length > 0);
 
   // Grupowanie jak w MP3: własne, potem „Od autora"; folder, potem tytuł (rozdziały numerycznie).
@@ -1539,6 +1540,213 @@ async function openText(t, shared) {
     }
   });
 }
+
+// ── Dodawanie tekstów ze strony (plik z telefonu / Dysku Google albo wklejony tekst) ──
+// Wiersz trafia do text_files jak z aplikacji mobilnej; teksty konta autora widzą wszyscy.
+const TXT_MAX_CHARS = 2000000; // jak check w tabeli text_files
+const TXT_ACCEPT = ".txt,.md,.text,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Tytuł z nazwy pliku (jak AudioCloud.textTitle w aplikacji: bez rozszerzenia). */
+function txtTitleFromName(name) {
+  return String(name || "").replace(/\.(txt|text|md|docx)$/i, "").trim() || "Tekst";
+}
+/** Folder z nazwy pliku z AI Lab: „<nazwa>_<typ>[_NN]” → „<nazwa>”. */
+function txtFolderGuess(title) {
+  const m = /^(.+?)_(streszczenie|notatka|transkrypcja|lektor|tekst|rozdzial|rozdział)(_\d+)?$/i.exec(title);
+  return m ? m[1].replace(/_/g, " ").trim() : "";
+}
+
+/** Tekst z pliku TXT: UTF-8, a gdy wychodzą „krzaki” — Windows-1250 (stare pliki z Notatnika). */
+async function readTextFileSmart(file) {
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder("utf-8").decode(buf);
+  if (text.includes("�")) {
+    try { text = new TextDecoder("windows-1250").decode(buf); } catch (_) { /* brak dekodera — zostaje UTF-8 */ }
+  }
+  return text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+}
+
+/** Tekst z .docx (ZIP → word/document.xml) bez bibliotek: DecompressionStream + DOMParser. */
+async function readDocxText(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  // Koniec katalogu centralnego (EOCD) — szukamy od końca pliku.
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("To nie wygląda na plik .docx.");
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  for (let n = 0; n < count && p + 46 <= buf.length; n++) {
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), commLen = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extraLen + commLen;
+    if (name !== "word/document.xml") continue;
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const raw = buf.subarray(start, start + csize);
+    let xmlBytes;
+    if (method === 0) xmlBytes = raw;
+    else if (method === 8 && typeof DecompressionStream === "function") {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      xmlBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error("Ta przeglądarka nie otworzy .docx — zapisz plik jako .txt.");
+    const doc = new DOMParser().parseFromString(dec.decode(xmlBytes), "application/xml");
+    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const paras = [];
+    for (const para of Array.from(doc.getElementsByTagNameNS(W, "p"))) {
+      let line = "";
+      const walk = (el) => {
+        for (const c of Array.from(el.children)) {
+          if (c.namespaceURI === W && c.localName === "t") line += c.textContent;
+          else if (c.namespaceURI === W && c.localName === "tab") line += "\t";
+          else if (c.namespaceURI === W && (c.localName === "br" || c.localName === "cr")) line += "\n";
+          else walk(c);
+        }
+      };
+      walk(para);
+      paras.push(line);
+    }
+    return paras.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+  throw new Error("W pliku .docx nie ma treści dokumentu.");
+}
+
+async function readTxtSource(file) {
+  return /\.docx$/i.test(file.name) ? readDocxText(file) : readTextFileSmart(file);
+}
+
+function openAddTexts() {
+  const uid = DB.getUserId();
+  const myFolders = [...new Set(state.texts.items.filter((t) => t.user_id === uid).map((t) => t.folder).filter(Boolean))]
+    .sort(new Intl.Collator("pl", { numeric: true }).compare);
+  const existing = (folder, title) => state.texts.items.some((t) => t.user_id === uid && (t.folder || "") === folder && t.title === title);
+  let picked = []; // [{ title, content, error }]
+  let mode = "file";
+
+  openModal("Dodaj tekst do ElevenReadera", (body) => {
+    body.innerHTML =
+      `<p class="modal-sub">${state.isAdmin
+        ? "Jesteś autorem — dodane teksty zobaczą wszyscy zalogowani (sekcja „Od autora”)."
+        : "Dodane teksty widzisz tylko Ty."}</p>` +
+      `<div class="nb-modes txt-add-modes" role="tablist">` +
+      `<button type="button" class="audio-view is-active" data-tmode="file">${ico("file")}Z pliku / Dysku</button>` +
+      `<button type="button" class="audio-view" data-tmode="paste">${ico("copy")}Wklej tekst</button></div>` +
+      `<div class="txt-add-file">` +
+      `<input id="txt-add-input" type="file" multiple accept="${TXT_ACCEPT}" class="hidden" />` +
+      `<button id="txt-add-pick" type="button" class="btn btn-ghost txt-add-pick">${ico("drive")}Wybierz pliki .txt / .docx</button>` +
+      `<p class="txt-add-hint">Na telefonie w oknie wyboru stuknij <strong>Dysk</strong> (Android: ☰ → Dysk Google; iPhone: Przeglądaj → Dysk Google) i zaznacz jeden albo kilka plików, np. z folderu J-Learner/Notatka/Streszczenie. Na komputerze wybierz pliki pobrane z Dysku.</p>` +
+      `<ul id="txt-add-list" class="txt-add-list"></ul></div>` +
+      `<div class="txt-add-paste hidden">` +
+      `<label class="field"><span>Tytuł</span><input id="txt-add-title" class="text-input" maxlength="200" placeholder="np. Rozdział 3 — Percepcja" /></label>` +
+      `<label class="field"><span>Tekst</span><textarea id="txt-add-text" class="paste-area txt-add-area" placeholder="Wklej tu tekst do słuchania…"></textarea></label></div>` +
+      `<label class="field"><span>Folder</span><input id="txt-add-folder" class="text-input" maxlength="200" list="txt-add-folders" placeholder="np. Psychologia — Rozdział 3 (puste = Bez folderu)" />` +
+      `<datalist id="txt-add-folders">${myFolders.map((f) => `<option value="${escapeHtml(f)}"></option>`).join("")}</datalist></label>` +
+      `<p id="txt-add-status" class="txt-add-hint" aria-live="polite"></p>` +
+      `<div class="modal-btn-row"><button type="button" class="btn btn-ghost" id="txt-add-cancel">Anuluj</button>` +
+      `<button type="button" class="btn btn-primary" id="txt-add-save" disabled>Zapisz</button></div>`;
+
+    const $b = (sel) => body.querySelector(sel);
+    const input = $b("#txt-add-input"), folderEl = $b("#txt-add-folder"), saveBtn = $b("#txt-add-save");
+    const titleEl = $b("#txt-add-title"), textEl = $b("#txt-add-text"), statusEl = $b("#txt-add-status");
+    let folderTouched = false;
+    folderEl.addEventListener("input", () => { folderTouched = true; refresh(); });
+
+    const ready = () => mode === "file"
+      ? picked.filter((f) => !f.error && f.content.trim())
+      : (textEl.value.trim() ? [{ title: titleEl.value.trim() || "Tekst", content: textEl.value }] : []);
+
+    function refresh() {
+      const folder = folderEl.value.trim();
+      const list = $b("#txt-add-list");
+      list.innerHTML = "";
+      picked.forEach((f, i) => {
+        const li = document.createElement("li");
+        li.className = f.error ? "is-err" : "";
+        const over = !f.error && existing(folder, f.title);
+        li.innerHTML = `<span class="txt-add-name">${escapeHtml(f.title)}</span>` +
+          `<span class="txt-add-meta">${f.error ? escapeHtml(f.error)
+            : f.content.trim().length.toLocaleString("pl") + " znaków" + (over ? " · zastąpi istniejący" : "")}</span>`;
+        const rm = document.createElement("button");
+        rm.type = "button"; rm.className = "txt-add-rm"; rm.setAttribute("aria-label", "Usuń z listy");
+        rm.innerHTML = ico("x");
+        rm.addEventListener("click", () => { picked.splice(i, 1); refresh(); });
+        li.appendChild(rm);
+        list.appendChild(li);
+      });
+      if (mode === "paste" && existing(folder, titleEl.value.trim() || "Tekst")) statusEl.textContent = "Tekst o tym tytule w tym folderze zostanie zastąpiony.";
+      else if (mode === "paste") statusEl.textContent = "";
+      const n = ready().length;
+      saveBtn.disabled = n === 0;
+      saveBtn.textContent = n > 1 ? `Zapisz (${n})` : "Zapisz";
+    }
+
+    body.querySelectorAll("[data-tmode]").forEach((b) => b.addEventListener("click", () => {
+      mode = b.dataset.tmode;
+      body.querySelectorAll("[data-tmode]").forEach((x) => x.classList.toggle("is-active", x === b));
+      $b(".txt-add-file").classList.toggle("hidden", mode !== "file");
+      $b(".txt-add-paste").classList.toggle("hidden", mode !== "paste");
+      statusEl.textContent = "";
+      refresh();
+      if (mode === "paste") titleEl.focus();
+    }));
+    titleEl.addEventListener("input", refresh);
+    textEl.addEventListener("input", refresh);
+    $b("#txt-add-pick").addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const files = Array.from(input.files || []);
+      input.value = "";
+      if (!files.length) return;
+      statusEl.textContent = "Czytam pliki…";
+      for (const file of files) {
+        const title = txtTitleFromName(file.name);
+        const entry = { title, content: "", error: "" };
+        try {
+          if (!/\.(txt|text|md|docx)$/i.test(file.name) && !/^text\//.test(file.type)) throw new Error("tylko .txt, .md lub .docx");
+          entry.content = await readTxtSource(file);
+          if (!entry.content.trim()) entry.error = "plik jest pusty";
+          else if (entry.content.trim().length > TXT_MAX_CHARS) entry.error = "ponad 2 mln znaków — podziel plik";
+        } catch (err) { entry.error = err.message || String(err); }
+        picked = picked.filter((f) => f.title !== title);
+        picked.push(entry);
+      }
+      picked.sort((a, b) => new Intl.Collator("pl", { numeric: true }).compare(a.title, b.title));
+      if (!folderTouched && !folderEl.value.trim()) {
+        const guess = picked.map((f) => txtFolderGuess(f.title)).find(Boolean);
+        if (guess) folderEl.value = guess;
+      }
+      statusEl.textContent = "";
+      refresh();
+    });
+    $b("#txt-add-cancel").addEventListener("click", () => closeModal());
+    saveBtn.addEventListener("click", async () => {
+      const rows = ready();
+      if (!rows.length) return;
+      if (mode === "paste" && rows[0].content.trim().length > TXT_MAX_CHARS) { statusEl.textContent = "Tekst ma ponad 2 mln znaków — podziel go."; return; }
+      const folder = folderEl.value.trim();
+      saveBtn.disabled = true;
+      try {
+        for (let i = 0; i < rows.length; i++) {
+          statusEl.textContent = rows.length > 1 ? `Zapisuję ${i + 1} z ${rows.length}…` : "Zapisuję…";
+          await DB.upsertTexts([{ ...rows[i], folder }]);
+        }
+        state.texts.cache.clear();
+        closeModal();
+        showToast(rows.length > 1 ? `Dodano teksty: ${rows.length}.` : "Dodano tekst.", "ok");
+        loadTexts();
+      } catch (err) {
+        statusEl.textContent = err.message || String(err);
+        saveBtn.disabled = false;
+      }
+    });
+    refresh();
+  });
+}
+$("#btn-add-txt").addEventListener("click", openAddTexts);
 
 $("#txt-search").addEventListener("input", (e) => {
   state.texts.query = e.target.value.trim().toLowerCase();
