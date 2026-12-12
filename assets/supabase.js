@@ -3,7 +3,7 @@
 //  Eksportuje JLDB. Tokeny trzymane w localStorage (logowanie trwałe).
 // ============================================================================
 
-import { JL_CONFIG } from "./config.js?v=43";
+import { JL_CONFIG } from "./config.js?v=44";
 
 const CFG = JL_CONFIG || {};
 const SB_URL = (CFG.supabaseUrl || "").replace(/\/+$/, "");
@@ -274,6 +274,20 @@ async function copyToMine(id, folderId) {
   return createMaterial({ title: m.title, type: m.type, content: m.content, folderId: folderId || null });
 }
 
+// ── Nowości od autora (baner „Nowe materiały”) ─────────────────────────────
+/** Publiczne materiały i nagrania/teksty autora zmienione po `since` (ISO). RLS i tak
+ *  zwraca tylko swoje + autora; własne odfiltrowuje app.js (autor nie dostaje swoich nowości). */
+async function listNews(since) {
+  const t = encodeURIComponent(since);
+  const q = (table, cols, extra = "") => rest(`/${table}?select=${cols}&updated_at=gt.${t}${extra}&order=updated_at.desc&limit=30`).catch(() => []);
+  const [materials, audio, texts] = await Promise.all([
+    q("materials", "id,user_id,title,type,tags,created_at,updated_at", "&is_public=eq.true"),
+    q("audio_files", "id,user_id,title,folder,path,created_at,updated_at"),
+    q("text_files", "id,user_id,title,folder,created_at,updated_at"),
+  ]);
+  return { materials: materials || [], audio: audio || [], texts: texts || [] };
+}
+
 // ── Skrzynka „Na telefon” (tabela mobile_inbox → aplikacja mobilna) ──────────
 /** Dopisuje materiały do skrzynki; ponowne wysłanie odświeża sent_at (telefon pobierze je znowu). */
 function sendToPhone(materialIds) {
@@ -442,6 +456,7 @@ export const JLDB = {
   deleteFolder,
   listMyMaterials,
   listPublicMaterials,
+  listNews,
   getMaterial,
   createMaterial,
   updateMaterial,

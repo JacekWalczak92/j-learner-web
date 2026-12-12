@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=43";
-import { JLDB as DB } from "./supabase.js?v=43";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=43";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=43";
-import { STAT_LABS } from "./stats-lab.js?v=43";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=43";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=43";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=43";
-import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=43";
+import { JLParsers as JLP } from "./parsers.js?v=44";
+import { JLDB as DB } from "./supabase.js?v=44";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=44";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=44";
+import { STAT_LABS } from "./stats-lab.js?v=44";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=44";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=44";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=44";
+import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=44";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "43";
+const APP_VERSION = "44";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -358,6 +358,7 @@ async function enterApp() {
   state.my._dirty = true;
   state.isAdmin = await DB.isAuthor();
   loadTerms(); // w tle: plakietka w menu konta + terminy w planie
+  loadNews(); // w tle: baner „Nowe materiały”
   showScreen("screen-library");
   await seedDefaultFolders();
   _navReady = true;
@@ -425,6 +426,7 @@ function doSignOut() {
   closeAccountMenu();
   stopAudio();
   state.isAdmin = false;
+  _newsItems = []; _newsOpen = false; renderNews();
   state.terms = { list: [], loaded: false, fallback: false, err: "" };
   state.texts = { items: [], query: "", cache: new Map() };
   DB.signOut();
@@ -1170,19 +1172,7 @@ function renderPublic(allMaterials) {
         actions: [
           state.isAdmin && { glyph: ico("edit"), label: "Edytuj", onClick: () => editMaterial(m.id, { isPublic: true }) },
           { glyph: ico("phone"), label: "Na telefon", onClick: (e) => sendMaterialsToPhone([m.id], `„${m.title}"`, e.currentTarget) },
-          { glyph: ico("download"), label: "Kopiuj do moich", onClick: async (e) => {
-            const btn = e && e.currentTarget;
-            if (btn) btn.disabled = true; // ochrona przed podwójną kopią
-            try {
-              await ensureCategoryRootFolders();
-              const cat = categoryByType(m.type);
-              const root = cat ? getCategoryFolder(cat.key) : null;
-              await DB.copyToMine(m.id, root ? root.id : null);
-              setLibStatus(`Skopiowano „${m.title}" do sekcji „${cat ? cat.name : "Moje materiały"}".`, "ok");
-            }
-            catch (err) { setLibStatus(err.message, "err"); }
-            finally { if (btn) btn.disabled = false; }
-          } },
+          { glyph: ico("download"), label: "Kopiuj do moich", onClick: (e) => copyPublicToMine(m, e && e.currentTarget) },
           state.isAdmin && { glyph: ico("trash"), label: "Usuń z „Od autora”", danger: true, onClick: async () => {
             const ok = await modalConfirm("Usunąć materiał od autora?", `Materiał „${m.title}" zniknie z „Od autora” u wszystkich użytkowników (razem z ich postępem nauki). Kopie w „Moich materiałach” zostają. Tej operacji nie można cofnąć.`, { danger: true, okLabel: "Usuń" });
             if (!ok) return;
@@ -1194,6 +1184,182 @@ function renderPublic(allMaterials) {
       li.appendChild(row);
       list.appendChild(li);
   });
+}
+
+/** Kopia materiału „Od autora” do „Moich materiałów” (korzeń jego kategorii). */
+async function copyPublicToMine(m, btn) {
+  if (btn) btn.disabled = true; // ochrona przed podwójną kopią
+  try {
+    await ensureCategoryRootFolders();
+    const cat = categoryByType(m.type);
+    const root = cat ? getCategoryFolder(cat.key) : null;
+    await DB.copyToMine(m.id, root ? root.id : null);
+    setLibStatus(`Skopiowano „${m.title}" do sekcji „${cat ? cat.name : "Moje materiały"}".`, "ok");
+    return true;
+  }
+  catch (err) { setLibStatus(err.message, "err"); return false; }
+  finally { if (btn) btn.disabled = false; }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  NOWOŚCI — baner „Nowe materiały” nad biblioteką (fiszki/testy „Od autora”, MP3, TXT autora)
+// ════════════════════════════════════════════════════════════════════════════
+// Stan „widziane” per konto w localStorage `jl_news:<uid>` = { since, hidden: { klucz: updated_at } }.
+// Pierwsze wejście pokazuje nowości z ostatnich NEWS_FIRST_DAYS dni. Ukryty element wraca,
+// jeśli autor go później zmieni (inny updated_at).
+const NEWS_FIRST_DAYS = 7;
+const NEWS_SHOW = 3;            // tyle widać od razu, reszta pod „Pokaż wszystkie”
+const NEWS_REFRESH_MS = 5 * 60 * 1000;
+let _newsItems = [];
+let _newsOpen = false;
+let _newsLoadedAt = 0;
+let _newsFocus = null;          // „a:<id>” / „t:<id>” — wiersz do podświetlenia po „Idź tam”
+
+function newsKey() { return "jl_news:" + (DB.getUserId() || ""); }
+function readNewsSeen() {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(newsKey()) || "null"); } catch (_) {}
+  if (!v || !v.since) {
+    v = { since: new Date(Date.now() - NEWS_FIRST_DAYS * 864e5).toISOString(), hidden: {} };
+    try { localStorage.setItem(newsKey(), JSON.stringify(v)); } catch (_) {}
+  }
+  v.hidden = v.hidden || {};
+  return v;
+}
+function writeNewsSeen(v) { try { localStorage.setItem(newsKey(), JSON.stringify(v)); } catch (_) {} }
+
+async function loadNews() {
+  if (!DB.getUser()) return;
+  const seen = readNewsSeen();
+  try {
+    const r = await DB.listNews(seen.since);
+    const uid = DB.getUserId();
+    const sinceMs = Date.parse(seen.since);
+    const fresh = (x) => Date.parse(x.created_at || 0) > sinceMs; // nowe vs zaktualizowane
+    const items = [];
+    r.materials.forEach((m) => m.user_id !== uid && items.push({ key: "m:" + m.id, kind: "material", stamp: m.updated_at, isNew: fresh(m), m }));
+    r.audio.forEach((a) => a.user_id !== uid && items.push({ key: "a:" + a.id, kind: "audio", stamp: a.updated_at, isNew: fresh(a), a }));
+    r.texts.forEach((t) => t.user_id !== uid && items.push({ key: "t:" + t.id, kind: "text", stamp: t.updated_at, isNew: fresh(t), t }));
+    _newsItems = items.filter((i) => seen.hidden[i.key] !== i.stamp).sort((a, b) => Date.parse(b.stamp) - Date.parse(a.stamp));
+    _newsLoadedAt = Date.now();
+    renderNews();
+  } catch (_) { /* nowości są dodatkiem — bez komunikatu */ }
+}
+
+/** Ukrywa jeden element (albo wszystkie: since = najnowszy czas z serwera, bez zależności od zegara telefonu). */
+function dismissNews(key) {
+  const seen = readNewsSeen();
+  if (key) {
+    const it = _newsItems.find((i) => i.key === key);
+    if (it) seen.hidden[it.key] = it.stamp;
+    _newsItems = _newsItems.filter((i) => i.key !== key);
+  } else {
+    const max = _newsItems.reduce((acc, i) => (Date.parse(i.stamp) > Date.parse(acc) ? i.stamp : acc), seen.since);
+    seen.since = max;
+    seen.hidden = {};
+    _newsItems = [];
+  }
+  // Ukryte starsze niż `since` i tak już nie wrócą — sprzątamy.
+  for (const k of Object.keys(seen.hidden)) if (Date.parse(seen.hidden[k]) <= Date.parse(seen.since)) delete seen.hidden[k];
+  writeNewsSeen(seen);
+  renderNews();
+}
+
+function newsLabel(i) {
+  if (i.kind === "material") {
+    const what = i.m.type === "test" ? (pubSectionOf(i.m) === "exams" ? "Test z poprzednich lat" : "Test ABCD") : "Fiszki";
+    return { icon: ico(i.m.type === "test" ? "test" : "cards"), cls: i.m.type === "test" ? "file" : "cards",
+      tag: (i.isNew ? "Nowe · " : "Zaktualizowane · ") + what, title: i.m.title };
+  }
+  const o = i.kind === "audio" ? i.a : i.t;
+  return { icon: ico(i.kind === "audio" ? "music" : "file"), cls: "file",
+    tag: (i.isNew ? (i.kind === "audio" ? "Nowe nagranie" : "Nowy tekst") : (i.kind === "audio" ? "Zaktualizowane nagranie" : "Zaktualizowany tekst")) + (o.folder ? " · " + o.folder : ""),
+    title: o.title };
+}
+
+function renderNews() {
+  const box = $("#news-box");
+  if (!box) return;
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !_newsItems.length);
+  if (!_newsItems.length) return;
+  const n = _newsItems.length;
+  const head = document.createElement("div");
+  head.className = "news-head";
+  head.innerHTML = `<span class="news-bell">${ico("star")}</span><span class="news-heading">` +
+    `${n === 1 ? "Nowy materiał" : "Nowe materiały"} <span class="news-count">${n}</span></span>`;
+  const hideAll = document.createElement("button");
+  hideAll.type = "button";
+  hideAll.className = "btn btn-ghost btn-sm news-hide-all";
+  hideAll.textContent = n === 1 ? "Ukryj" : "Ukryj wszystkie";
+  hideAll.addEventListener("click", () => dismissNews(null));
+  head.appendChild(hideAll);
+  box.appendChild(head);
+
+  const ul = document.createElement("ul");
+  ul.className = "news-list";
+  (_newsOpen ? _newsItems : _newsItems.slice(0, NEWS_SHOW)).forEach((i) => {
+    const l = newsLabel(i);
+    const li = document.createElement("li");
+    li.className = "news-item";
+    li.innerHTML = `<span class="lib-ico ${l.cls}">${l.icon}</span>` +
+      `<span class="news-main"><span class="news-tag">${escapeHtml(l.tag)}</span><span class="news-title">${escapeHtml(l.title)}</span></span>`;
+    const acts = document.createElement("span");
+    acts.className = "news-actions";
+    const add = (label, glyph, primary, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-sm " + (primary ? "btn-primary" : "btn-ghost");
+      b.innerHTML = ico(glyph) + `<span>${escapeHtml(label)}</span>`;
+      b.addEventListener("click", () => fn(b));
+      acts.appendChild(b);
+    };
+    if (i.kind === "material") {
+      add("Pobierz", "download", true, async (b) => { if (await copyPublicToMine(i.m, b)) dismissNews(i.key); });
+      add("Otwórz", "play", false, () => { dismissNews(i.key); openMaterial(i.m.id); });
+    } else {
+      add("Idź tam", "chevron", true, () => newsGoTo(i));
+      if (i.kind === "audio") add("Odtwórz", "play", false, () => { newsGoTo(i); playAudio(i.a); });
+    }
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "news-x";
+    x.title = "Ukryj";
+    x.setAttribute("aria-label", "Ukryj „" + l.title + "”");
+    x.innerHTML = ico("x");
+    x.addEventListener("click", () => dismissNews(i.key));
+    li.appendChild(acts);
+    li.appendChild(x);
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  if (n > NEWS_SHOW) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "news-more";
+    more.textContent = _newsOpen ? "Zwiń" : `Pokaż wszystkie (${n})`;
+    more.addEventListener("click", () => { _newsOpen = !_newsOpen; renderNews(); });
+    box.appendChild(more);
+  }
+}
+
+/** „Idź tam”: zakładka Audio (MP3 albo TXT) i podświetlenie wiersza po wczytaniu listy. */
+function newsGoTo(i) {
+  dismissNews(i.key);
+  _newsFocus = (i.kind === "audio" ? "a:" : "t:") + (i.kind === "audio" ? i.a.id : i.t.id);
+  audioView = i.kind === "audio" ? "mp3" : "txt";
+  if (document.body.dataset.screen !== "screen-library") showScreen("screen-library");
+  switchTab("audio");
+}
+/** Wywoływane na końcu renderAudio/renderTexts — przewija do wiersza z „Idź tam”. */
+function flashNewsFocus(box) {
+  if (!_newsFocus) return;
+  const li = box.querySelector(`[data-nid="${CSS.escape(_newsFocus)}"]`);
+  if (!li) return;
+  _newsFocus = null;
+  li.classList.add("is-flash");
+  li.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => li.classList.remove("is-flash"), 2600);
 }
 
 /**
@@ -1289,11 +1455,13 @@ function renderAudio(allItems) {
         ],
       });
       if (playing) row.classList.add("is-playing");
+      li.dataset.nid = "a:" + a.id;
       li.appendChild(row);
       ul.appendChild(li);
     });
     box.appendChild(ul);
   });
+  flashNewsFocus(box);
 }
 
 async function playAudio(item) {
@@ -1476,6 +1644,7 @@ function renderTexts(allItems) {
     groups.get(key).sort((a, b) => coll.compare(a.title, b.title)).forEach((t) => {
       const li = document.createElement("li");
       const mins = Math.max(1, Math.round((Number(t.size_chars) || 0) / 900)); // ~150 słów/min
+      li.dataset.nid = "t:" + t.id;
       li.appendChild(libCard({
         kind: "file", icon: ico("file"), name: t.title,
         sub: (Number(t.size_chars) || 0).toLocaleString("pl") + " znaków · ok. " + mins + " min · " + fmtDate(t.updated_at || t.created_at),
@@ -1491,6 +1660,7 @@ function renderTexts(allItems) {
     });
     box.appendChild(ul);
   });
+  flashNewsFocus(box);
 }
 
 async function removeText(t, shared) {
@@ -3666,6 +3836,8 @@ function flushProgress({ keepalive = false } = {}) {
 window.addEventListener("pagehide", () => flushProgress({ keepalive: true }));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushProgress({ keepalive: true });
+  // Powrót do karty po dłuższej przerwie — sprawdzamy, czy autor dodał coś nowego.
+  else if (_navReady && DB.getUser() && Date.now() - _newsLoadedAt > NEWS_REFRESH_MS) loadNews();
 });
 
 function allDoneNotice() {
