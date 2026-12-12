@@ -33,7 +33,7 @@ Edge Function `publish-material`).
 
 | Plik | Rola |
 |---|---|
-| `index.html` | Cały markup; ekrany jako `<section class="screen">`: `screen-auth`, `screen-library` (zakładki: Moje materiały / Od autora / Audio / Przedmioty → Intro to psychology (sekcje zajęć: `psych` → `neuro` = Zajęcia 1, `percep` = Zajęcia 2; `SUBJ_PARENT`) i Statystyka, `showSubject` / Plan zajęć `#tab-plan`), `screen-editor`, `screen-ready`, `screen-test`, `screen-flash`, `screen-results`, `screen-neuro`, `screen-fill`, `screen-stats`, `screen-lab`. CSP w `<meta>`. |
+| `index.html` | Cały markup; ekrany jako `<section class="screen">`: `screen-auth`, `screen-library` (od v45 pasek: Start `#tab-start` / Fiszki i Testy = `#tab-mine` z `data-cat` / Słuchaj `#tab-audio` / Plan; „Od autora” `#tab-public` i Kursy `#tab-subjects` otwierane ze Startu; Kursy → Intro to psychology (sekcje zajęć: `psych` → `neuro` = Zajęcia 1, `percep` = Zajęcia 2; `SUBJ_PARENT`) i Statystyka, `showSubject` / Plan zajęć `#tab-plan`), `screen-editor`, `screen-ready`, `screen-test`, `screen-flash`, `screen-results`, `screen-neuro`, `screen-fill`, `screen-stats`, `screen-lab`. CSP w `<meta>`. |
 | `assets/app.js` (~1700 linii) | Cała logika UI: logowanie/rejestracja/reset hasła, biblioteka (foldery, kategorie, wyszukiwarka, sortowanie), modale, edytor, ekran startu sesji, silniki trybów nauki, zapis postępu, wyniki. |
 | `assets/supabase.js` | Warstwa danych, eksportuje `JLDB`: sesja (localStorage + odświeżanie tokenu), `rest()`, foldery, materiały, postęp. |
 | `assets/parsers.js` | Eksportuje `JLParsers`: `parseTestText`, `parseFlashcardText`, `detectMaterialType` itd. |
@@ -82,7 +82,7 @@ Edge Function `publish-material`).
   (`sendToPhone`, akcje „Na telefon” / „Wyślij folder na telefon” w `app.js`). Aplikacja mobilna czyta swoje wpisy
   i pamięta lokalnie, które `sent_at` już pobrała (więc działa na kilku telefonach). RLS: tylko swoje wiersze,
   materiał musi być widoczny dla użytkownika (własny lub publiczny).
-- Baner „Nowe materiały” (sekcja NOWOŚCI w `app.js`, `#news-box` nad biblioteką): `DB.listNews(since)` czyta
+- „Nowe materiały” (sekcja NOWOŚCI w `app.js`; od v45 jeden wiersz `#news-box` na Starcie, lista w oknie `openNewsSheet`): `DB.listNews(since)` czyta
   `materials` (is_public), `audio_files`, `text_files` z `updated_at > since`, bez własnych wierszy (autor nie widzi swoich).
   Stan per konto w localStorage `jl_news:<uid>` = `{ since, hidden: { "m:/a:/t:<id>": updated_at } }`; „Idź tam” ustawia
   `_newsFocus`, a `renderAudio`/`renderTexts` podświetlają wiersz `li[data-nid]` (`flashNewsFocus`). Bez zmian w bazie.
@@ -120,7 +120,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **44**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **45**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,

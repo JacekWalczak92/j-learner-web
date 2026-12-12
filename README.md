@@ -7,6 +7,13 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
 ## Co potrafi
 
 - **Konta** (e-mail + hasło) — logowanie i rejestracja.
+- **Układ (od v45)** — pasek zakładek: **Start · Fiszki · Testy · Słuchaj · Plan**.
+  **Start** pokazuje, co dziś: trwające/następne zajęcia, „Kontynuuj naukę”, najbliższy termin,
+  jeden wiersz „N nowych materiałów od autora → Zobacz” (lista w oknie) i drogowskazy do
+  Fiszek, Testów, „Od autora”, **Kursów** (dawne „Przedmioty”) i Słuchaj (dawne „Audio”: Nagrania · Teksty).
+  Przy pierwszym logowaniu na urządzeniu okno **„Jak to działa”** (3 karty; potem w menu konta).
+  Terminy są na Starcie i nad planem zajęć (menu konta: dyski i linki). Stare adresy `#/moje/…`,
+  `#/przedmioty/…`, `#/audio` nadal działają.
 - **Moje materiały** — foldery (zagnieżdżone), tworzenie/edycja/usuwanie testów i fiszek,
   wbudowany edytor z wykrywaniem formatu, import z pliku. Nowe konto dostaje dwa
 - **Foldery materiałów** — folder wybierasz **w edytorze** (pole „Folder”) przy tworzeniu i edycji materiału, albo szybko przyciskiem **↪** w wierszu materiału. Wybór „góra sekcji” = materiał poza folderem (usunięcie z folderu). Przenosić można tylko w obrębie tej samej sekcji (Fiszki / Testy ABCD).
@@ -18,8 +25,8 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   „Od autora · …” w zakładce Audio. Sekcje są rozdzielone: materiały „Od autora” nie pojawiają
   się w „Moich materiałach”, a to, co admin tworzy w „Moich”, zostaje prywatne.
   Wymaga sekcji „Admin: »Od autora«” z `supabase/schema.sql`.
-- **Baner „Nowe materiały”** — na górze biblioteki zalogowany użytkownik widzi, co autor dodał
-  lub zmienił: fiszki i testy „Od autora” (**Pobierz** = kopia do „Moich materiałów”, **Otwórz**),
+- **„Nowe materiały”** (wiersz na Starcie, lista w oknie) — zalogowany użytkownik widzi, co autor dodał
+  lub zmienił: fiszki i testy „Od autora” (**Dodaj do moich** = kopia do własnych, **Otwórz**),
   nagrania MP3 (**Idź tam** / **Odtwórz**) i teksty dla ElevenReadera (**Idź tam** — zakładka Audio
   z podświetlonym wierszem). Każdą pozycję można ukryć ✕ albo „Ukryj wszystkie”; stan „widziane”
   jest zapisany w przeglądarce dla danego konta. Za pierwszym razem pokazuje nowości z 7 dni.

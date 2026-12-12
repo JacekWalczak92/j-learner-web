@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=44";
-import { JLDB as DB } from "./supabase.js?v=44";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=44";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=44";
-import { STAT_LABS } from "./stats-lab.js?v=44";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=44";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=44";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=44";
-import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=44";
+import { JLParsers as JLP } from "./parsers.js?v=45";
+import { JLDB as DB } from "./supabase.js?v=45";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=45";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=45";
+import { STAT_LABS } from "./stats-lab.js?v=45";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=45";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=45";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=45";
+import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=45";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "44";
+const APP_VERSION = "45";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -52,7 +52,7 @@ const state = {
 
 const LIB_CATEGORIES = [
   { key: "flashcards", type: "flashcards", name: "Fiszki", folderName: "Fiszki", icon: ico("cards"), sub: "Foldery i materiały z fiszkami" },
-  { key: "test", type: "test", name: "Testy ABCD", folderName: "Testy ABCD", icon: ico("test"), sub: "Foldery i materiały z testami ABCD" },
+  { key: "test", type: "test", name: "Testy", folderName: "Testy ABCD", icon: ico("test"), sub: "Foldery i materiały z testami ABCD" },
 ];
 const ROOT_STACK = { id: null, name: "Moje materiały" };
 
@@ -155,34 +155,39 @@ function currentRoute() {
   if (scr === "screen-ready" && state.material && state.material.id) return "#/material/" + encodeURIComponent(state.material.id);
   if (scr === "screen-lab" && state.labId) return "#/lab/" + state.labId;
   if (ACTIVITY_SCREENS.has(scr)) return "#/nauka";
-  const tab = document.body.dataset.tab || "mine";
+  const tab = document.body.dataset.tab || "start";
+  if (tab === "start") return "#/start";
   if (tab === "public") return "#/od-autora" + (state.pub.section === "exams" ? "/egzaminy" : "");
-  if (tab === "audio") return "#/audio" + (audioView === "txt" ? "/txt" : "");
+  if (tab === "audio") return "#/sluchaj" + (audioView === "txt" ? "/teksty" : "");
   if (tab === "plan") return "#/plan";
   if (tab === "subjects") {
-    if (curSubject === "psych") return "#/przedmioty/psychologia";
-    if (curSubject === "neuro") return "#/przedmioty/psychologia/zajecia-1/" + NEURO_SLUGS[neuroView];
-    if (curSubject === "percep") return "#/przedmioty/psychologia/zajecia-2/" + PERCEP_SLUGS[percepView];
-    if (curSubject === "stats") return "#/przedmioty/statystyka/" + STATS_SLUGS[statsView];
-    return "#/przedmioty";
+    if (curSubject === "psych") return "#/kursy/psychologia";
+    if (curSubject === "neuro") return "#/kursy/psychologia/zajecia-1/" + NEURO_SLUGS[neuroView];
+    if (curSubject === "percep") return "#/kursy/psychologia/zajecia-2/" + PERCEP_SLUGS[percepView];
+    if (curSubject === "stats") return "#/kursy/statystyka/" + STATS_SLUGS[statsView];
+    return "#/kursy";
   }
   const cat = state.my.category;
-  if (!cat) return "#/moje";
-  return "#/moje/" + (cat === "test" ? "testy" : "fiszki") + state.my.stack.slice(2).map((f) => "/" + encodeURIComponent(f.id)).join("");
+  return "#/" + (cat === "test" ? "testy" : "fiszki") + state.my.stack.slice(2).map((f) => "/" + encodeURIComponent(f.id)).join("");
 }
 
 /** Hash → opis widoku. Nieznany hash (np. token z linku e-mail) = domyślna biblioteka. */
 function parseRoute(hash) {
   const p = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch (_) { return s; } });
-  if (!String(hash || "").startsWith("#/")) return { kind: "lib", tab: "mine" };
+  if (!String(hash || "").startsWith("#/")) return { kind: "lib", tab: "start" };
   switch (p[0]) {
-    case "material": return p[1] ? { kind: "material", id: p[1] } : { kind: "lib", tab: "mine" };
+    case "start": return { kind: "lib", tab: "start" };
+    case "fiszki": return { kind: "lib", tab: "mine", cat: "flashcards", folders: p.slice(1) };
+    case "testy": return { kind: "lib", tab: "mine", cat: "test", folders: p.slice(1) };
+    case "sluchaj": return { kind: "lib", tab: "audio", view: p[1] === "teksty" ? "txt" : "mp3" };
+    case "material": return p[1] ? { kind: "material", id: p[1] } : { kind: "lib", tab: "start" };
     case "lab": return { kind: "lab", id: p[1] };
     case "nauka": return { kind: "gone" };
     case "od-autora": return { kind: "lib", tab: "public", section: p[1] === "egzaminy" ? "exams" : "main" };
     case "audio": return { kind: "lib", tab: "audio", view: p[1] === "txt" ? "txt" : "mp3" };
     case "plan": return { kind: "lib", tab: "plan" };
-    case "przedmioty":
+    case "kursy":
+    case "przedmioty": // stara nazwa zakładki
       // Stary adres Neuro EN (przed przeniesieniem do „Intro to psychology”) nadal działa.
       if (p[1] === "neuro") return { kind: "lib", tab: "subjects", subj: "neuro", view: slugKey(NEURO_SLUGS, p[2]) || "boards" };
       if (p[1] === "psychologia") {
@@ -192,15 +197,20 @@ function parseRoute(hash) {
       }
       if (p[1] === "statystyka") return { kind: "lib", tab: "subjects", subj: "stats", view: slugKey(STATS_SLUGS, p[2]) || "lab" };
       return { kind: "lib", tab: "subjects" };
+    case "moje": // stare adresy #/moje/fiszki|testy/<folder>
+      if (p[1] === "testy" || p[1] === "fiszki") return { kind: "lib", tab: "mine", cat: p[1] === "testy" ? "test" : "flashcards", folders: p.slice(2) };
+      return { kind: "lib", tab: "mine", cat: "flashcards", folders: [] };
     default:
-      return { kind: "lib", tab: "mine", cat: p[1] === "testy" ? "test" : p[1] === "fiszki" ? "flashcards" : null, folders: p.slice(2) };
+      return { kind: "lib", tab: "start" };
   }
 }
 
 /** Ustawia widok biblioteki z opisu trasy (te same funkcje co kliknięcia). */
 function applyLibRoute(r) {
   if (document.body.dataset.screen !== "screen-library") showScreen("screen-library");
-  if (r.tab === "mine") {
+  if (r.tab === "start") {
+    switchTab("start");
+  } else if (r.tab === "mine") {
     if (r.cat && setCategoryRoot(r.cat)) {
       for (const id of r.folders || []) {
         const parent = curFolderId();
@@ -251,7 +261,7 @@ async function applyRoute(hash, { initial = false } = {}) {
     if (r.kind === "lib") applyLibRoute(r);
     else {
       // Pod materiałem/laboratorium zostaje biblioteka, do której wraca „wstecz”.
-      if (initial || ACTIVITY_SCREENS.has(scr)) applyLibRoute({ kind: "lib", tab: "mine" });
+      if (initial || ACTIVITY_SCREENS.has(scr)) applyLibRoute({ kind: "lib", tab: "start" });
       if (initial) { _navBusy = false; _navReplace = true; syncHistory(); _navBusy = true; }
       if (r.kind === "material") await openMaterial(r.id);
       else if (r.kind === "lab" && ALL_LABS.some((l) => l.id === r.id)) openLab(ALL_LABS.find((l) => l.id === r.id));
@@ -363,7 +373,7 @@ async function enterApp() {
   await seedDefaultFolders();
   _navReady = true;
   await applyRoute(location.hash, { initial: true });
-  maybeInstallHint();
+  if (!maybeWelcome()) maybeInstallHint();
 }
 
 /** Zapewnia dwa główne katalogi-sekcje: „Fiszki” oraz „Testy ABCD”. */
@@ -426,7 +436,7 @@ function doSignOut() {
   closeAccountMenu();
   stopAudio();
   state.isAdmin = false;
-  _newsItems = []; _newsOpen = false; renderNews();
+  _newsItems = []; renderNews();
   state.terms = { list: [], loaded: false, fallback: false, err: "" };
   state.texts = { items: [], query: "", cache: new Map() };
   DB.signOut();
@@ -470,6 +480,7 @@ async function loadTerms() {
   }
   updateTermsMenu();
   if (document.body.dataset.tab === "plan" && document.body.dataset.screen === "screen-library") renderPlan();
+  if (document.body.dataset.tab === "start" && document.body.dataset.screen === "screen-library") renderStart();
   return state.terms.list;
 }
 const termsList = () => (state.terms.loaded ? state.terms.list : sesjaFallbackTerms());
@@ -488,22 +499,35 @@ function nextSesjaTerm() {
     .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 }
 
-/** Podpis pod „Terminy” w menu konta + plakietka z liczbą dni. */
+/** Terminy poza oknem: karta „Najbliższy termin” na Starcie i krótka lista nad planem zajęć. */
 function updateTermsMenu() {
-  const n = nextSesjaTerm();
-  const badge = $("#terms-badge");
-  badge.classList.add("hidden");
-  if (n) {
-    const d = daysUntil(n.date);
-    $("#terms-next").textContent = "najbliższy: " + sesDate(n.date, { year: false }) + " · " + relDays(d);
-    badge.textContent = d === 0 ? "dziś" : d + " d";
-    badge.classList.toggle("is-soon", d <= 7);
-    badge.classList.remove("hidden");
-  } else if (daysUntil(SESJA.retake[1]) >= 0) {
-    $("#terms-next").textContent = "sesja " + SES_RANGE(SESJA.main[0], SESJA.main[1]) + ", poprawki do " + sesDate(SESJA.retake[1], { weekday: false, year: false });
-  } else {
-    $("#terms-next").textContent = "egzaminy, zaliczenia, deadline’y";
+  const ahead = termsList().filter((t) => t.date && daysUntil(t.date) >= 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.hour || "").localeCompare(b.hour || ""));
+  const sess = daysUntil(SESJA.retake[1]) >= 0
+    ? "Sesja " + SES_RANGE(SESJA.main[0], SESJA.main[1]) + ", poprawki do " + sesDate(SESJA.retake[1], { weekday: false, year: false }) : "";
+  const row = (t) => {
+    const d = daysUntil(t.date);
+    const p = dateParts(t.date);
+    return `<li><button type="button" class="term-mini${d <= 7 ? " is-soon" : ""}" data-terms>` +
+      `<span class="tm-date${d <= 7 ? " is-soon" : ""}"><b>${p.day}</b><small>${p.mon}</small></span>` +
+      `<span class="term-mini-text"><b>${escapeHtml(t.what || termKindLabel(t.kind))}</b><small>${escapeHtml(t.subject)}</small></span>` +
+      `<span class="tm-rel${d <= 7 ? " is-soon" : ""}">${escapeHtml(d === 0 ? "dziś" : relDays(d))}</span></button></li>`;
+  };
+  const start = $("#start-term");
+  if (start) {
+    start.innerHTML = ahead.length
+      ? `<div class="start-sec"><span class="start-label">Najbliższy termin</span><button type="button" class="btn btn-link btn-sm" data-terms>Wszystkie terminy</button></div>` +
+        `<ul class="term-minis">${row(ahead[0])}</ul>`
+      : "";
   }
+  const plan = $("#plan-terms");
+  if (plan) {
+    plan.innerHTML = `<section class="plan-terms"><div class="start-sec"><span class="start-label">Terminy</span>` +
+      `<button type="button" class="btn btn-ghost btn-sm" data-terms>${ico("plus")}Dodaj / wszystkie</button></div>` +
+      (ahead.length ? `<ul class="term-minis">${ahead.slice(0, 3).map(row).join("")}</ul>` : `<p class="plan-terms-empty">Brak nadchodzących terminów. Dodaj egzamin, zaliczenie albo deadline — zobaczą go wszyscy.</p>`) +
+      (sess ? `<p class="plan-terms-sess">${escapeHtml(sess)}</p>` : "") + `</section>`;
+  }
+  document.querySelectorAll("#start-term [data-terms], #plan-terms [data-terms]").forEach((b) => b.addEventListener("click", () => openTermsModal()));
 }
 
 function termRowHtml(t) {
@@ -637,7 +661,41 @@ function openTermsModal({ reload = true } = {}) {
     if (reload) loadTerms().then(() => { if ($("#modal-box").classList.contains("modal-terms") && !body.querySelector("form")) renderTermsList(body); });
   }, { cls: "modal-terms" });
 }
-$("#btn-terms").addEventListener("click", () => openTermsModal());
+$("#btn-welcome").addEventListener("click", () => { closeAccountMenu(); openWelcome(); });
+
+// ── Powitanie: 3 karty przy pierwszym logowaniu na tym urządzeniu (potem menu konta → „Jak to działa”) ──
+const WELCOME = [
+  { icon: "cards", title: "Fiszki: sprawdź, co już umiesz",
+    text: "Z przodu pojęcie, z tyłu wyjaśnienie. Odwracasz kartę i oceniasz: Powtórz, Trudne, Dobre albo Łatwe. Trudne wracają częściej, łatwe znikają." },
+  { icon: "test", title: "Testy: pytania A–D",
+    text: "Wybierasz odpowiedź (czasem kilka dobrych) i od razu widzisz wynik z wyjaśnieniem. Sesja testowa udaje egzamin: wynik dopiero na końcu." },
+  { icon: "home", title: "Start, Kursy i Plan",
+    text: "Start pokazuje, co dziś: zajęcia, terminy, nowości od autora i powrót do nauki. Od autora — gotowe materiały dla roku. Kursy — ćwiczenia interaktywne do zajęć. Plan — zjazdy i terminy." },
+];
+function welcomeKey() { return "jl_welcome:" + (DB.getUserId() || ""); }
+function openWelcome() {
+  let i = 0;
+  openModal("Jak to działa", (body) => {
+    const draw = () => {
+      const w = WELCOME[i];
+      body.innerHTML = `<div class="welcome"><span class="welcome-ico">${ico(w.icon)}</span>` +
+        `<span class="welcome-step">${i + 1} z ${WELCOME.length}</span><h3 class="welcome-title">${escapeHtml(w.title)}</h3>` +
+        `<p class="welcome-text">${escapeHtml(w.text)}</p>` +
+        `<span class="welcome-dots">${WELCOME.map((_, k) => `<i class="${k === i ? "is-on" : ""}"></i>`).join("")}</span></div>` +
+        `<div class="modal-actions"><button type="button" class="btn btn-ghost" data-skip>${i === WELCOME.length - 1 ? "Zamknij" : "Pomiń"}</button>` +
+        `<button type="button" class="btn btn-primary" data-next>${i === WELCOME.length - 1 ? "Zaczynamy" : "Dalej"}</button></div>`;
+      body.querySelector("[data-skip]").addEventListener("click", closeModal);
+      body.querySelector("[data-next]").addEventListener("click", () => { if (++i >= WELCOME.length) closeModal(); else draw(); });
+    };
+    draw();
+  }, { cls: "modal-welcome", hideClose: true });
+}
+/** true = pokazano powitanie (wtedy bez drugiego okna z instalacją). */
+function maybeWelcome() {
+  try { if (localStorage.getItem(welcomeKey())) return false; localStorage.setItem(welcomeKey(), "1"); } catch (_) { return false; }
+  openWelcome();
+  return true;
+}
 
 // ── Instalacja na ekranie początkowym (iPhone: tylko ręcznie przez „Udostępnij”) ──
 let _installPrompt = null; // Android/Chrome: natywne okno instalacji
@@ -690,7 +748,6 @@ if (window.visualViewport) {
   vv.addEventListener("resize", kb);
   vv.addEventListener("scroll", kb);
 }
-$("#btn-account").addEventListener("click", updateTermsMenu);
 updateTermsMenu();
 
 // ── PLAN ZAJĘĆ (zakładka „Plan”; dane w plan.js, godziny w czasie polskim) ────
@@ -759,6 +816,7 @@ function planCalendarHtml() {
 }
 
 function renderPlan() {
+  updateTermsMenu();
   const root = $("#plan-root");
   const now = warsawNow();
   const all = planClasses();
@@ -896,24 +954,70 @@ function setLibStatus(msg, kind = "") {
 
 function switchTab(tab) {
   document.body.dataset.tab = tab;
-  $$('.source-tab[data-tab]').forEach((t) => {
-    t.classList.toggle("is-active", t.dataset.tab === tab);
-    t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false");
+  // Kursy i „Od autora” otwiera się ze Startu — wtedy na pasku podświetlony jest Start.
+  const navTab = tab === "subjects" || tab === "public" ? "start" : tab;
+  document.querySelectorAll(".source-tab[data-tab]").forEach((t) => {
+    const on = t.dataset.tab === navTab && (!t.dataset.cat || t.dataset.cat === state.my.category);
+    t.classList.toggle("is-active", on);
+    t.setAttribute("aria-selected", on ? "true" : "false");
   });
+  $("#tab-start").classList.toggle("hidden", tab !== "start");
   $("#tab-mine").classList.toggle("hidden", tab !== "mine");
   $("#tab-public").classList.toggle("hidden", tab !== "public");
   $("#tab-audio").classList.toggle("hidden", tab !== "audio");
   $("#tab-subjects").classList.toggle("hidden", tab !== "subjects");
   $("#tab-plan").classList.toggle("hidden", tab !== "plan");
   setLibStatus("");
-  if (tab === "mine") loadMy();
+  if (tab === "start") renderStart();
+  else if (tab === "mine") loadMy();
   else if (tab === "audio") showAudioView(audioView);
   else if (tab === "subjects") showSubject(null);
   else if (tab === "plan") renderPlan();
   else loadPublic();
   scheduleSync();
 }
-$$('.source-tab[data-tab]').forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+/** Fiszki albo Testy (sekcje biblioteki jako osobne zakładki). */
+function openCategory(key) {
+  if (!setCategoryRoot(key)) { state.my.category = key; state.my._dirty = true; }
+  switchTab("mine");
+}
+document.querySelectorAll(".source-tab[data-tab]").forEach((t) => t.addEventListener("click", () => {
+  if (t.dataset.cat) openCategory(t.dataset.cat);
+  else switchTab(t.dataset.tab);
+}));
+document.querySelectorAll("#tab-start [data-go]").forEach((b) => b.addEventListener("click", () => {
+  const go = b.dataset.go;
+  if (go === "flashcards" || go === "test") openCategory(go);
+  else switchTab(go);
+}));
+$("#my-pub-link").addEventListener("click", () => switchTab("public"));
+
+// ── START: co dziś (zajęcia, kontynuacja, termin, nowości) i drogowskazy ─────
+function renderStart() {
+  const nick = termNick();
+  $("#start-hello").textContent = nick ? "Cześć, " + nick + "!" : "Cześć!";
+  const box = $("#start-plan");
+  const now = warsawNow();
+  const live = planClasses().filter((c) => !c.off);
+  const cur = live.find((c) => classState(c, now) === "now") || null;
+  const next = live.find((c) => classState(c, now) === "future") || null;
+  const h = cur || next;
+  if (h && (cur || dayDiff(now.date, h.date) <= 7)) {
+    const dd = dayDiff(now.date, h.date);
+    const when = cur ? h.from + "–" + h.to + " · koniec " + planIn(h.toMin - now.min)
+      : dd === 0 ? "dziś " + h.from + "–" + h.to + " · " + planIn(h.fromMin - now.min)
+      : sesDate(h.date, { year: false }) + " · " + h.from + " · " + relDays(dd);
+    box.innerHTML = `<button type="button" class="start-class${cur ? " is-now" : ""}">` +
+      `<span class="start-class-label">${cur ? "Trwa teraz" : "Następne zajęcia"}</span>` +
+      `<span class="start-class-subj">${escapeHtml(h.subject)}</span>` +
+      `<span class="start-class-when">${escapeHtml(when)} · ${h.lecture ? "wykład" : "ćwiczenia"} · ${escapeHtml(h.room)}</span>` +
+      `<span class="start-class-go">${ico("chevron")}</span></button>`;
+    box.querySelector("button").addEventListener("click", () => switchTab("plan"));
+  } else box.innerHTML = "";
+  renderContinueCard();
+  updateTermsMenu();
+  renderNews();
+}
 
 function curFolderId() {
   return state.my.stack[state.my.stack.length - 1].id;
@@ -928,8 +1032,8 @@ async function loadMy() {
     if (state.my._dirty) { state.my.folders = (await DB.listFolders()) || []; state.my._dirty = false; }
     if (LIB_CATEGORIES.some((cat) => !getCategoryFolder(cat.key))) await ensureCategoryRootFolders();
 
-    if (!categoryByKey(state.my.category) || !getCategoryFolder(state.my.category)) {
-      if (!setCategoryRoot(LIB_CATEGORIES[0].key)) {
+    if (!categoryByKey(state.my.category) || !getCategoryFolder(state.my.category) || state.my.stack.length < 2) {
+      if (!setCategoryRoot(categoryByKey(state.my.category) ? state.my.category : LIB_CATEGORIES[0].key)) {
         renderMyCategoryTabs();
         setLibStatus("Nie udało się przygotować sekcji Fiszki/Testy ABCD. Odśwież stronę i spróbuj ponownie.", "err");
         return;
@@ -963,8 +1067,10 @@ async function loadMy() {
 function renderMyCrumbs() {
   const nav = $("#my-crumbs");
   nav.innerHTML = "";
+  nav.classList.toggle("hidden", state.my.stack.length <= 2); // w korzeniu nazwę pokazuje pasek zakładek
   state.my.stack.forEach((f, i) => {
-    if (i > 0) {
+    if (i === 0) return; // korzeń „Moje materiały” — zakładka Fiszki/Testy wystarcza
+    if (i > 1) {
       const sep = document.createElement("span");
       sep.className = "crumb-sep"; sep.textContent = "›"; nav.appendChild(sep);
     }
@@ -1028,9 +1134,18 @@ function renderMy(allFolders, allMaterials) {
   const list = $("#my-list");
   list.innerHTML = "";
   const empty = $("#my-empty");
-  empty.textContent = query && allFolders.length + allMaterials.length > 0
-    ? "Nic nie pasuje do wyszukiwania."
-    : "Pusto tutaj. Dodaj materiał lub folder.";
+  const isTest = state.my.category === "test";
+  if (query && allFolders.length + allMaterials.length > 0) empty.textContent = "Nic nie pasuje do wyszukiwania.";
+  else if (state.my.stack.length > 2) empty.textContent = "Ten folder jest pusty. Dodaj materiał przyciskiem „+”.";
+  else {
+    empty.innerHTML = `<b>${isTest ? "Nie masz jeszcze testów" : "Nie masz jeszcze fiszek"}</b>` +
+      `<span>${isTest ? "Wklej pytania w formacie Q: / A:–D: / CORRECT: albo skopiuj gotowy test od autora." : "Wklej fiszki, każdą w osobnej linii: przód;tył — albo skopiuj gotowe od autora."} ` +
+      `Foldery możesz nazwać jak przedmioty — z aplikacją na telefon synchronizują się po nazwie.</span>` +
+      `<span class="lib-empty-actions"><button type="button" class="btn btn-primary btn-sm" data-new>${ico("plus")}${isTest ? "Dodaj test" : "Dodaj fiszki"}</button>` +
+      `<button type="button" class="btn btn-ghost btn-sm" data-pub>${ico("star")}Gotowe od autora</button></span>`;
+    empty.querySelector("[data-new]").addEventListener("click", () => editMaterial(null));
+    empty.querySelector("[data-pub]").addEventListener("click", () => switchTab("public"));
+  }
   empty.classList.toggle("hidden", folders.length + materials.length > 0);
 
   folders.forEach((f) => {
@@ -1208,10 +1323,8 @@ async function copyPublicToMine(m, btn) {
 // Pierwsze wejście pokazuje nowości z ostatnich NEWS_FIRST_DAYS dni. Ukryty element wraca,
 // jeśli autor go później zmieni (inny updated_at).
 const NEWS_FIRST_DAYS = 7;
-const NEWS_SHOW = 3;            // tyle widać od razu, reszta pod „Pokaż wszystkie”
 const NEWS_REFRESH_MS = 5 * 60 * 1000;
 let _newsItems = [];
-let _newsOpen = false;
 let _newsLoadedAt = 0;
 let _newsFocus = null;          // „a:<id>” / „t:<id>” — wiersz do podświetlenia po „Idź tam”
 
@@ -1280,25 +1393,30 @@ function newsLabel(i) {
 function renderNews() {
   const box = $("#news-box");
   if (!box) return;
-  box.innerHTML = "";
   box.classList.toggle("hidden", !_newsItems.length);
-  if (!_newsItems.length) return;
   const n = _newsItems.length;
-  const head = document.createElement("div");
-  head.className = "news-head";
-  head.innerHTML = `<span class="news-bell">${ico("star")}</span><span class="news-heading">` +
-    `${n === 1 ? "Nowy materiał" : "Nowe materiały"} <span class="news-count">${n}</span></span>`;
-  const hideAll = document.createElement("button");
-  hideAll.type = "button";
-  hideAll.className = "btn btn-ghost btn-sm news-hide-all";
-  hideAll.textContent = n === 1 ? "Ukryj" : "Ukryj wszystkie";
-  hideAll.addEventListener("click", () => dismissNews(null));
-  head.appendChild(hideAll);
-  box.appendChild(head);
+  box.innerHTML = n ? `<button type="button" class="news-open"><span class="news-count">${n}</span>` +
+    `<span class="news-line-text">${n === 1 ? "nowy materiał" : n < 5 ? "nowe materiały" : "nowych materiałów"} od autora</span>` +
+    `<span class="news-line-go">Zobacz${ico("chevron")}</span></button>` : "";
+  if (n) box.querySelector(".news-open").addEventListener("click", openNewsSheet);
+  const body = _newsSheetBody;
+  if (body && body.isConnected && $("#modal-box").classList.contains("modal-news")) {
+    if (!n) closeModal(); else renderNewsList(body);
+  }
+}
 
+let _newsSheetBody = null;
+function openNewsSheet() {
+  openModal("Nowe od autora", (body) => { _newsSheetBody = body; renderNewsList(body); }, { cls: "modal-news" });
+}
+
+/** Lista nowości w oknie: dodaj do moich / otwórz / idź tam, ukrywanie pojedynczo albo wszystkich. */
+function renderNewsList(body) {
+  body.innerHTML = "";
+  const n = _newsItems.length;
   const ul = document.createElement("ul");
   ul.className = "news-list";
-  (_newsOpen ? _newsItems : _newsItems.slice(0, NEWS_SHOW)).forEach((i) => {
+  _newsItems.forEach((i) => {
     const l = newsLabel(i);
     const li = document.createElement("li");
     li.className = "news-item";
@@ -1315,11 +1433,11 @@ function renderNews() {
       acts.appendChild(b);
     };
     if (i.kind === "material") {
-      add("Pobierz", "download", true, async (b) => { if (await copyPublicToMine(i.m, b)) dismissNews(i.key); });
-      add("Otwórz", "play", false, () => { dismissNews(i.key); openMaterial(i.m.id); });
+      add("Dodaj do moich", "download", true, async (b) => { if (await copyPublicToMine(i.m, b)) dismissNews(i.key); });
+      add("Otwórz", "play", false, () => { closeModal(); dismissNews(i.key); openMaterial(i.m.id); });
     } else {
-      add("Idź tam", "chevron", true, () => newsGoTo(i));
-      if (i.kind === "audio") add("Odtwórz", "play", false, () => { newsGoTo(i); playAudio(i.a); });
+      add("Idź tam", "chevron", true, () => { closeModal(); newsGoTo(i); });
+      if (i.kind === "audio") add("Odtwórz", "play", false, () => { closeModal(); newsGoTo(i); playAudio(i.a); });
     }
     const x = document.createElement("button");
     x.type = "button";
@@ -1332,15 +1450,16 @@ function renderNews() {
     li.appendChild(x);
     ul.appendChild(li);
   });
-  box.appendChild(ul);
-  if (n > NEWS_SHOW) {
-    const more = document.createElement("button");
-    more.type = "button";
-    more.className = "news-more";
-    more.textContent = _newsOpen ? "Zwiń" : `Pokaż wszystkie (${n})`;
-    more.addEventListener("click", () => { _newsOpen = !_newsOpen; renderNews(); });
-    box.appendChild(more);
-  }
+  body.appendChild(ul);
+  const foot = document.createElement("div");
+  foot.className = "modal-actions";
+  const hideAll = document.createElement("button");
+  hideAll.type = "button";
+  hideAll.className = "btn btn-ghost";
+  hideAll.textContent = n === 1 ? "Ukryj" : "Ukryj wszystkie";
+  hideAll.addEventListener("click", () => dismissNews(null));
+  foot.appendChild(hideAll);
+  body.appendChild(foot);
 }
 
 /** „Idź tam”: zakładka Audio (MP3 albo TXT) i podświetlenie wiersza po wczytaniu listy. */
@@ -3379,7 +3498,7 @@ async function doMove(m, folderId) {
 }
 
 $("#btn-new-folder").addEventListener("click", async () => {
-  if (!state.my.category) return setLibStatus("Najpierw wybierz sekcję: Fiszki albo Testy ABCD.", "err");
+  if (!state.my.category) return setLibStatus("Najpierw wybierz zakładkę: Fiszki albo Testy.", "err");
   const name = await modalPrompt("Nowy folder", "Nazwa folderu", { placeholder: "np. Wykład 3", okLabel: "Utwórz" });
   if (!name) return;
   try { await DB.createFolder(name, curFolderId()); state.my._dirty = true; loadMy(); }
@@ -3415,12 +3534,12 @@ $("#btn-fab").addEventListener("click", () => {
       b.addEventListener("click", () => { closeModal(); $(btn).click(); });
       body.appendChild(b);
     };
-    opt("plus", "Nowy materiał", cat ? `w sekcji ${cat.name}` : "test albo fiszki", "#btn-new-material");
+    opt("plus", cat && cat.key === "test" ? "Nowy test" : "Nowe fiszki", "wklejasz tekst albo piszesz od zera", "#btn-new-material");
     opt("folder", "Nowy folder", "w bieżącym folderze", "#btn-new-folder");
   });
 });
 $("#btn-new-material").addEventListener("click", () => {
-  if (!state.my.category) return setLibStatus("Najpierw wybierz sekcję: Fiszki albo Testy ABCD.", "err");
+  if (!state.my.category) return setLibStatus("Najpierw wybierz zakładkę: Fiszki albo Testy.", "err");
   editMaterial(null);
 });
 
