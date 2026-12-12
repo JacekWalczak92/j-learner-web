@@ -2817,3 +2817,40 @@ body.is-focus .audio-player { display: none; }
 .plan-cal-note { flex-basis: 100%; color: var(--muted); font-size: 0.82rem; }
 /* Otwarte menu konta nad przyciskiem „+” i paskiem zakładek (nagłówek ma własny z-index 20). */
 .topbar:has(.account-menu:not(.hidden)) { z-index: 35; }
+
+/* ── Baner „Nowe materiały” (nowości od autora) ───────────────────────────── */
+.news-box {
+  margin: 0 0 14px;
+  padding: 12px 12px 8px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--amber);
+  box-shadow: 0 3px 0 var(--press);
+}
+.news-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.news-bell { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--amber-soft); color: var(--amber); flex: 0 0 auto; }
+.news-bell .ico { width: 18px; height: 18px; }
+.news-heading { font-weight: 800; font-size: 1rem; white-space: nowrap; }
+.news-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 4px; border-radius: 11px; background: var(--amber); color: #2a1d05; font-size: 0.78rem; vertical-align: 1px; }
+.news-hide-all { margin-left: auto; white-space: nowrap; }
+.news-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.news-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.news-item .lib-ico { flex: 0 0 auto; }
+.news-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.news-tag { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.news-title { font-weight: 700; overflow-wrap: anywhere; }
+.news-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.news-actions .btn { white-space: nowrap; }
+.news-x { flex: 0 0 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.news-x:hover { background: var(--indigo-soft); color: var(--ink); }
+.news-x .ico { width: 18px; height: 18px; }
+.news-more { width: 100%; padding: 8px; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--indigo); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 560px) {
+  .news-item { flex-wrap: wrap; }
+  .news-main { flex-basis: calc(100% - 100px); }
+  .news-actions { order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: 52px; }
+}
+/* Wiersz pokazany przez „Idź tam” */
+li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius: 16px; }
+@keyframes news-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--amber); } 100% { box-shadow: 0 0 0 3px transparent; } }

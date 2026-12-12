@@ -18,6 +18,11 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   „Od autora · …” w zakładce Audio. Sekcje są rozdzielone: materiały „Od autora” nie pojawiają
   się w „Moich materiałach”, a to, co admin tworzy w „Moich”, zostaje prywatne.
   Wymaga sekcji „Admin: »Od autora«” z `supabase/schema.sql`.
+- **Baner „Nowe materiały”** — na górze biblioteki zalogowany użytkownik widzi, co autor dodał
+  lub zmienił: fiszki i testy „Od autora” (**Pobierz** = kopia do „Moich materiałów”, **Otwórz**),
+  nagrania MP3 (**Idź tam** / **Odtwórz**) i teksty dla ElevenReadera (**Idź tam** — zakładka Audio
+  z podświetlonym wierszem). Każdą pozycję można ukryć ✕ albo „Ukryj wszystkie”; stan „widziane”
+  jest zapisany w przeglądarce dla danego konta. Za pierwszym razem pokazuje nowości z 7 dni.
   „Od autora” ma dwie podzakładki: **Materiały** i **Testy i Egzaminy z poprzednich lat**;
   admin wybiera zakładkę w edytorze (pole „Zakładka w »Od autora«”) i może przenosić materiał
   edycją. Egzaminy rozpoznaje znacznik `egzaminy` w kolumnie `tags`.

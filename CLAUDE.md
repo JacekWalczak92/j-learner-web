@@ -82,6 +82,10 @@ Edge Function `publish-material`).
   (`sendToPhone`, akcje „Na telefon” / „Wyślij folder na telefon” w `app.js`). Aplikacja mobilna czyta swoje wpisy
   i pamięta lokalnie, które `sent_at` już pobrała (więc działa na kilku telefonach). RLS: tylko swoje wiersze,
   materiał musi być widoczny dla użytkownika (własny lub publiczny).
+- Baner „Nowe materiały” (sekcja NOWOŚCI w `app.js`, `#news-box` nad biblioteką): `DB.listNews(since)` czyta
+  `materials` (is_public), `audio_files`, `text_files` z `updated_at > since`, bez własnych wierszy (autor nie widzi swoich).
+  Stan per konto w localStorage `jl_news:<uid>` = `{ since, hidden: { "m:/a:/t:<id>": updated_at } }`; „Idź tam” ustawia
+  `_newsFocus`, a `renderAudio`/`renderTexts` podświetlają wiersz `li[data-nid]` (`flashNewsFocus`). Bez zmian w bazie.
 - `progress` — postęp: `material_id`, `card_key`, `mode`
   (`classic` | `exam` | `flash` | `nauka` | `przeglad`), `passed`, `difficulty`
   (`none`/`easy`/`hard`), `times_shown`; upsert po `(user_id, material_id, card_key, mode)`.
@@ -116,7 +120,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **43**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **44**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
