@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=44" />
+  <link rel="stylesheet" href="assets/styles.css?v=45" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -65,6 +65,8 @@
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></symbol>
   </svg>
   <a class="skip-link" href="#main">Przejdź do treści</a>
   <header class="topbar">
@@ -94,8 +96,8 @@
           <a class="am-item" role="menuitem" href="https://libra.ibuk.pl/jak-zaczac-uzywac#reader" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span>Ebooki online<small>IBUK Libra</small></span></a>
         </div>
         <div class="am-group">
-          <span class="am-label">Sesja i terminy</span>
-          <button id="btn-terms" class="am-item am-terms" role="menuitem" type="button"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span>Terminy<small id="terms-next">egzaminy, zaliczenia, deadline’y</small></span><span id="terms-badge" class="am-badge hidden"></span></button>
+          <span class="am-label">Pomoc</span>
+          <button id="btn-welcome" class="am-item" role="menuitem" type="button"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg><span>Jak to działa<small>fiszki, testy, kursy — w 3 krokach</small></span></button>
         </div>
         <div id="install-group" class="am-group hidden">
           <span class="am-label">Aplikacja</span>
@@ -112,7 +114,7 @@
     <section id="screen-auth" class="screen is-active">
       <div class="lead">
         <h1 class="lead-title">Zaloguj się</h1>
-        <p class="lead-text">Zapisuj swoje fiszki i testy w folderach i korzystaj z materiałów od autora.</p>
+        <p class="lead-text">Ucz się z fiszek i testów ABCD — własnych i gotowych od autora — z planem zajęć i terminami w jednym miejscu.</p>
       </div>
       <div class="auth-card">
         <label class="field"><span>E-mail</span>
@@ -140,18 +142,40 @@
     <!-- ───────────────────────── BIBLIOTEKA ───────────────────────── -->
     <section id="screen-library" class="screen">
       <div class="sources" role="tablist" aria-label="Widok">
-        <button class="source-tab is-active" role="tab" data-tab="mine"><svg class="ico" aria-hidden="true"><use href="#i-library"/></svg><span class="tab-long">Moje materiały</span><span class="tab-short">Moje</span></button>
-        <button class="source-tab" role="tab" data-tab="public"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span>Od autora</span></button>
-        <button class="source-tab" role="tab" data-tab="audio"><svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg><span>Audio</span></button>
-        <button class="source-tab" role="tab" data-tab="subjects"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Przedmioty</span></button>
+        <button class="source-tab is-active" role="tab" data-tab="start"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Start</span></button>
+        <button class="source-tab" role="tab" data-tab="mine" data-cat="flashcards"><svg class="ico" aria-hidden="true"><use href="#i-cards"/></svg><span>Fiszki</span></button>
+        <button class="source-tab" role="tab" data-tab="mine" data-cat="test"><svg class="ico" aria-hidden="true"><use href="#i-test"/></svg><span>Testy</span></button>
+        <button class="source-tab" role="tab" data-tab="audio"><svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg><span>Słuchaj</span></button>
         <button class="source-tab" role="tab" data-tab="plan"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span class="tab-long">Plan zajęć</span><span class="tab-short">Plan</span></button>
       </div>
-      <div id="news-box" class="news-box hidden" aria-live="polite" aria-label="Nowe materiały"></div>
       <p id="lib-status" class="status lib-status" role="status" aria-live="polite"></p>
 
-      <div id="tab-mine">
+      <div id="tab-start">
+        <div class="start-head"><h2 id="start-hello" class="start-title">Cześć!</h2><p class="start-sub">Co dziś robimy?</p></div>
+        <div id="start-plan"></div>
         <div id="continue-box"></div>
-        <div id="my-category-tabs" class="category-tabs" role="tablist" aria-label="Typ materiałów"></div>
+        <div id="start-term"></div>
+        <div id="news-box" class="news-line hidden" aria-live="polite"></div>
+        <div class="start-grid">
+          <button class="start-tile" type="button" data-go="flashcards">
+            <span class="start-ico"><svg class="ico" aria-hidden="true"><use href="#i-cards"/></svg></span><span class="start-name">Fiszki</span>
+            <span class="start-desc">Pojęcie z przodu, wyjaśnienie z tyłu. Odwracasz i oceniasz, co już umiesz — trudne wracają częściej.</span>
+          </button>
+          <button class="start-tile is-test" type="button" data-go="test">
+            <span class="start-ico"><svg class="ico" aria-hidden="true"><use href="#i-test"/></svg></span><span class="start-name">Testy</span>
+            <span class="start-desc">Pytania z odpowiedziami A–D (czasem kilka dobrych). Wynik i wyjaśnienie od razu po odpowiedzi.</span>
+          </button>
+        </div>
+        <div class="start-links">
+          <button class="start-link" type="button" data-go="public"><span class="lib-ico cards"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg></span><span class="start-link-text"><b>Od autora</b><small>Gotowe fiszki, testy i egzaminy z poprzednich lat dla całego roku — skopiuj do swoich albo ucz się od razu</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button class="start-link" type="button" data-go="subjects"><span class="lib-ico folder"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="start-link-text"><b>Kursy</b><small>Ćwiczenia interaktywne do zajęć: Intro to psychology, Statystyka</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button class="start-link" type="button" data-go="audio"><span class="lib-ico file"><svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg></span><span class="start-link-text"><b>Słuchaj</b><small>Nagrania MP3 i teksty do odsłuchu w ElevenReaderze</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        </div>
+      </div>
+
+      <div id="tab-mine" class="hidden">
+        <div id="my-category-tabs" class="category-tabs hidden" role="tablist" aria-label="Typ materiałów"></div>
+        <button id="my-pub-link" class="pub-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span>Gotowe od autora</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 
         <div class="lib-bar">
           <nav id="my-crumbs" class="lib-crumbs" aria-label="Foldery"></nav>
@@ -168,7 +192,7 @@
           </select>
         </div>
         <ul id="my-list" class="lib-list"></ul>
-        <p id="my-empty" class="lib-empty hidden">Pusto tutaj. Dodaj materiał lub folder.</p>
+        <div id="my-empty" class="lib-empty hidden">Pusto tutaj. Dodaj materiał lub folder.</div>
       </div>
 
       <div id="tab-public" class="hidden">
@@ -187,9 +211,9 @@
       </div>
 
       <div id="tab-audio" class="hidden">
-        <div class="nb-modes" role="tablist" aria-label="Audio">
-          <button class="audio-view is-active" role="tab" type="button" data-aview="mp3"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg>MP3</button>
-          <button class="audio-view" role="tab" type="button" data-aview="txt"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>TXT · ElevenReader</button>
+        <div class="nb-modes" role="tablist" aria-label="Słuchaj">
+          <button class="audio-view is-active" role="tab" type="button" data-aview="mp3"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg>Nagrania</button>
+          <button class="audio-view" role="tab" type="button" data-aview="txt"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>Teksty</button>
         </div>
         <div id="audio-mp3">
         <div class="lib-tools">
@@ -230,12 +254,13 @@
       </div>
 
       <div id="tab-plan" class="hidden">
+        <div id="plan-terms"></div>
         <div id="plan-root" class="plan"></div>
       </div>
 
       <div id="tab-subjects" class="hidden">
         <div id="subj-home">
-          <p class="nb-intro">Wybierz moduł do nauki.</p>
+          <p class="nb-intro">Kursy to ćwiczenia interaktywne przygotowane do konkretnych zajęć: plansze, laboratoria, zadania z wyjaśnieniami. Twoje fiszki i testy z tych przedmiotów są w zakładkach Fiszki i Testy.</p>
           <div class="subj-grid">
             <button class="subj-card" type="button" data-subj="psych">
               <span class="subj-ico"><svg class="ico" aria-hidden="true"><use href="#i-brain"/></svg></span><span class="subj-name">Intro to psychology</span>
@@ -248,7 +273,7 @@
           </div>
         </div>
         <div id="subj-bar" class="subj-bar hidden">
-          <button id="btn-subj-back" class="btn btn-ghost btn-sm" type="button">← Przedmioty</button>
+          <button id="btn-subj-back" class="btn btn-ghost btn-sm" type="button">← Kursy</button>
           <span id="subj-title" class="subj-title"></span>
         </div>
         <div id="psych-home" class="hidden">
@@ -675,6 +700,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=44"></script>
+  <script type="module" src="assets/app.js?v=45"></script>
 </body>
 </html>

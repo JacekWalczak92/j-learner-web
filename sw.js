@@ -14,7 +14,7 @@
 //  UWAGA przy wydaniu nowej wersji: podbij VERSION razem z ?v= w index.html.
 // ============================================================================
 
-const VERSION = "44";
+const VERSION = "45";
 const CACHE_NAME = "jl-shell-v" + VERSION;
 
 const SHELL = [
