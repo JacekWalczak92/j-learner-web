@@ -2948,3 +2948,24 @@ li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius:
 .welcome-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--border-strong); }
 .welcome-dots i.is-on { width: 20px; background: var(--indigo); }
 .modal-welcome .modal-actions { justify-content: space-between; gap: 10px; }
+
+/* ══ Fiszki / Testy (v46): chipy przedmiotów i źródła, materiały autora na liście ══ */
+.my-chips { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.chip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px; }
+.chip-row::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto; min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
+  font: 700 0.88rem var(--font-body); cursor: pointer; white-space: nowrap;
+}
+.chip.is-on { background: var(--indigo); border-color: var(--indigo); color: var(--on-brand); }
+.chip.is-small { min-height: 32px; padding: 4px 12px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.chip.is-small.is-on { background: var(--indigo-soft); border-color: var(--indigo); color: var(--ink); }
+.lib-list > li.lib-group { flex-direction: row;
+  display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; padding: 0;
+  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+  background: none; border: 0; box-shadow: none;
+}
+.lib-group .ico { width: 16px; height: 16px; color: var(--amber); }
+.lib-list > li.lib-hint { padding: 10px 4px 0; color: var(--muted); font-size: 0.9rem; background: none; border: 0; box-shadow: none; }
+.lib-ico.pub { background: var(--amber-soft); color: var(--amber-600, var(--amber)); }

@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=45" />
+  <link rel="stylesheet" href="assets/styles.css?v=46" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -175,7 +175,7 @@
 
       <div id="tab-mine" class="hidden">
         <div id="my-category-tabs" class="category-tabs hidden" role="tablist" aria-label="Typ materiałów"></div>
-        <button id="my-pub-link" class="pub-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span>Gotowe od autora</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <div id="my-chips" class="my-chips"></div>
 
         <div class="lib-bar">
           <nav id="my-crumbs" class="lib-crumbs" aria-label="Foldery"></nav>
@@ -527,6 +527,10 @@
       <label id="ed-pub-section-field" class="field hidden"><span>Zakładka w „Od autora”</span>
         <select id="ed-pub-section" class="text-input"></select>
       </label>
+      <label id="ed-subject-field" class="field hidden"><span>Przedmiot (u wszystkich pojawi się w Fiszkach / Testach przy tym folderze)</span>
+        <input id="ed-subject" class="text-input" list="ed-subject-list" maxlength="60" autocomplete="off" placeholder="np. Statystyka — puste = bez przedmiotu" />
+        <datalist id="ed-subject-list"></datalist>
+      </label>
       <p id="ed-public-note" class="modal-sub hidden">Materiał trafi do „Od autora” — zobaczą go wszyscy użytkownicy (nie pojawi się w „Moich materiałach”).</p>
       <label class="field"><span>Treść</span>
         <textarea id="ed-content" class="paste-area" spellcheck="false"
@@ -700,6 +704,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=45"></script>
+  <script type="module" src="assets/app.js?v=46"></script>
 </body>
 </html>
