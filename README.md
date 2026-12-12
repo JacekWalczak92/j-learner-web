@@ -14,6 +14,12 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   Przy pierwszym logowaniu na urządzeniu okno **„Jak to działa”** (3 karty; potem w menu konta).
   Terminy są na Starcie i nad planem zajęć (menu konta: dyski i linki). Stare adresy `#/moje/…`,
   `#/przedmioty/…`, `#/audio` nadal działają.
+- **Fiszki / Testy z przedmiotami (od v46)** — u góry chipy: **Wszystkie** + przedmioty (własne foldery
+  pierwszego poziomu i przedmioty autora) oraz źródło **Moje i od autora / Tylko moje / Tylko od autora**.
+  Materiały „Od autora” są na tej samej liście co własne (sekcje „Od autora” i „Egzaminy z poprzednich lat”),
+  z akcjami Otwórz / Dodaj do moich (kopia trafia do folderu przedmiotu, jeśli istnieje) / Na telefon.
+  Przedmiot materiału autora = znacznik `przedmiot:Nazwa_z_podkreśleniami` w `tags`; admin ustawia go w edytorze
+  (pole „Przedmiot”), a aplikacja na telefon wysyła nazwę folderu talii/testu.
 - **Moje materiały** — foldery (zagnieżdżone), tworzenie/edycja/usuwanie testów i fiszek,
   wbudowany edytor z wykrywaniem formatu, import z pliku. Nowe konto dostaje dwa
 - **Foldery materiałów** — folder wybierasz **w edytorze** (pole „Folder”) przy tworzeniu i edycji materiału, albo szybko przyciskiem **↪** w wierszu materiału. Wybór „góra sekcji” = materiał poza folderem (usunięcie z folderu). Przenosić można tylko w obrębie tej samej sekcji (Fiszki / Testy ABCD).
