@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=46";
-import { JLDB as DB } from "./supabase.js?v=46";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=46";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=46";
-import { STAT_LABS } from "./stats-lab.js?v=46";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=46";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=46";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=46";
-import { PLAN, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=46";
+import { JLParsers as JLP } from "./parsers.js?v=47";
+import { JLDB as DB } from "./supabase.js?v=47";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=47";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=47";
+import { STAT_LABS } from "./stats-lab.js?v=47";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=47";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=47";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=47";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=47";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "46";
+const APP_VERSION = "47";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -43,7 +43,7 @@ const state = {
     subj: null,   // przedmiot wybrany chipem, gdy nie ma własnego folderu o tej nazwie
     lastFolders: [], lastMaterials: [], // ostatnio pobrane dane bieżącego widoku (filtr bez refetch)
   },
-  pub: { items: [], query: "", section: "main" },
+  pub: { items: [], query: "", section: "main", folder: null },
   terms: { list: [], loaded: false, fallback: false, err: "" }, // wspólne terminy (shared_terms)
   isAdmin: false, // konto autora (app_authors) — może usuwać materiały, MP3 i TXT „Od autora”
   audio: { items: [], query: "", current: null, queue: [] },
@@ -160,7 +160,8 @@ function currentRoute() {
   if (ACTIVITY_SCREENS.has(scr)) return "#/nauka";
   const tab = document.body.dataset.tab || "start";
   if (tab === "start") return "#/start";
-  if (tab === "public") return "#/od-autora" + (state.pub.section === "exams" ? "/egzaminy" : "");
+  if (tab === "public") return "#/od-autora" + (state.pub.section === "exams" ? "/egzaminy" : "") +
+    (state.pub.folder ? "/folder/" + encodeURIComponent(state.pub.folder) : "");
   if (tab === "audio") return "#/sluchaj" + (audioView === "txt" ? "/teksty" : "");
   if (tab === "plan") return "#/plan";
   if (tab === "subjects") {
@@ -186,7 +187,10 @@ function parseRoute(hash) {
     case "material": return p[1] ? { kind: "material", id: p[1] } : { kind: "lib", tab: "start" };
     case "lab": return { kind: "lab", id: p[1] };
     case "nauka": return { kind: "gone" };
-    case "od-autora": return { kind: "lib", tab: "public", section: p[1] === "egzaminy" ? "exams" : "main" };
+    case "od-autora": {
+      const fi = p.indexOf("folder");
+      return { kind: "lib", tab: "public", section: p[1] === "egzaminy" ? "exams" : "main", folder: fi > 0 && p[fi + 1] ? p[fi + 1] : null };
+    }
     case "audio": return { kind: "lib", tab: "audio", view: p[1] === "txt" ? "txt" : "mp3" };
     case "plan": return { kind: "lib", tab: "plan" };
     case "kursy":
@@ -225,6 +229,7 @@ function applyLibRoute(r) {
     switchTab("mine");
   } else if (r.tab === "public") {
     state.pub.section = r.section || "main";
+    state.pub.folder = r.folder || null;
     switchTab("public");
   } else if (r.tab === "audio") {
     audioView = r.view || audioView;
@@ -395,9 +400,25 @@ async function ensureCategoryRootFolders() {
         if (created) folders.push(created);
       }
     }
+    await ensureSemesterFolders(folders);
     state.my.folders = folders;
     state.my._dirty = false;
   } catch (_) {}
+}
+
+/** Foldery przedmiotów semestru w Fiszkach i Testach — raz na semestr (usunięty folder nie wraca). */
+async function ensureSemesterFolders(folders) {
+  const key = "jl_sem_folders:" + DB.getUserId();
+  if (localStorage.getItem(key) === SEMESTER_FOLDERS.key) return;
+  for (const cat of LIB_CATEGORIES) {
+    const root = folders.find((f) => (f.parent_id || null) === null && normName(f.name) === normName(cat.folderName));
+    if (!root) return;
+    const have = new Set(folders.filter((f) => f.parent_id === root.id).map((f) => normName(f.name)));
+    const made = await Promise.all(SEMESTER_FOLDERS.names.filter((n) => !have.has(normName(n)))
+      .map((n) => DB.createFolder(n, root.id).catch(() => null)));
+    made.forEach((f) => f && folders.push(f));
+  }
+  try { localStorage.setItem(key, SEMESTER_FOLDERS.key); } catch (_) {}
 }
 
 function setAuthBusy(busy) {
@@ -1312,15 +1333,16 @@ function pubRow(m, inMine = false) {
   const li = document.createElement("li");
   const sj = pubSubjectOf(m);
   const sub = (inMine ? "od autora · " : (m.type === "test" ? "Test ABCD · " : "Fiszki · ")) +
-    (sj && !(inMine && currentSubject()) ? sj + " · " : "") + fmtDate(m.updated_at);
+    (sj && !(inMine ? currentSubject() : state.pub.folder) ? sj + " · " : "") + fmtDate(m.updated_at);
   const reload = () => { _pubAt = 0; if (inMine) loadMy(); else loadPublic(); };
   const row = libCard({
     kind: "pub " + (m.type === "test" ? "file" : "cards"), icon: ico(m.type === "test" ? "test" : "cards"), name: m.title, sub,
     onOpen: () => openMaterial(m.id),
     actions: [
-      { glyph: ico("download"), label: "Dodaj do moich", onClick: (e) => copyPublicToMine(m, e && e.currentTarget).then((ok) => { if (ok && inMine) { state.my._dirty = true; loadMy(); } }) },
+      { glyph: ico("download"), label: "Dodaj do moich", onClick: () => openCopyPicker(m, () => { if (inMine) loadMy(); }) },
       { glyph: ico("phone"), label: "Na telefon", onClick: (e) => sendMaterialsToPhone([m.id], `„${m.title}"`, e.currentTarget) },
       state.isAdmin && { glyph: ico("edit"), label: "Edytuj", onClick: () => editMaterial(m.id, { isPublic: true }) },
+      state.isAdmin && { glyph: ico("move"), label: "Przenieś do folderu", onClick: () => openPubMovePicker(m, reload) },
       state.isAdmin && { glyph: ico("trash"), label: "Usuń z „Od autora”", danger: true, onClick: async () => {
         const ok = await modalConfirm("Usunąć materiał od autora?", `Materiał „${m.title}" zniknie z „Od autora” u wszystkich użytkowników (razem z ich postępem nauki). Kopie w ich Fiszkach/Testach zostają. Tej operacji nie można cofnąć.`, { danger: true, okLabel: "Usuń" });
         if (!ok) return;
@@ -1400,29 +1422,294 @@ function renderPubSectionTabs() {
 async function loadPublic() {
   setLibStatus("Wczytuję…");
   try {
-    state.pub.items = (await DB.listPublicMaterials()) || [];
+    const [items] = await Promise.all([DB.listPublicMaterials(), loadAuthorFolders()]);
+    state.pub.items = items || [];
     _pubAt = Date.now();
     renderPublic(state.pub.items);
     setLibStatus("");
   } catch (e) { setLibStatus(e.message, "err"); }
 }
 
+// ── Foldery „Od autora” = przedmioty (znacznik `przedmiot:` w tags). Puste foldery, które admin
+// założył z góry, trzyma tabela author_folders; folder z materiałami istnieje też bez niej
+// (np. przedmiot nadany z telefonu). Usunięcie folderu przenosi jego materiały do „Bez folderu”.
+let _authorFolders = [];   // [{ id, name }] z tabeli
+let _authorFoldersOk = true; // false = brak tabeli w bazie (SQL nieuruchomiony)
+async function loadAuthorFolders() {
+  try { _authorFolders = (await DB.listAuthorFolders()) || []; _authorFoldersOk = true; }
+  catch (_) { _authorFolders = []; _authorFoldersOk = false; }
+}
+/** Foldery autora dla listy materiałów: [{ name, count, row? }] (row = wpis w tabeli). */
+function pubFolders(items) {
+  const map = new Map();
+  _authorFolders.forEach((r) => map.set(normName(r.name), { name: r.name, count: 0, row: r }));
+  items.forEach((m) => {
+    const sj = pubSubjectOf(m);
+    if (!sj) return;
+    const e = map.get(normName(sj)) || { name: sj, count: 0, row: null };
+    e.count++;
+    map.set(normName(sj), e);
+  });
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+function authorFolderError(err) {
+  const msg = String((err && err.message) || "");
+  return /author_folders/.test(msg) ? "Foldery „Od autora” nie są jeszcze włączone w bazie (trzeba uruchomić SQL foldery-od-autora.sql)."
+    : /duplicate|23505|unique/i.test(msg) ? "Taki folder już jest." : adminDeleteError(err);
+}
+
+function renderPubCrumbs(sec) {
+  const nav = $("#pub-crumbs");
+  nav.innerHTML = "";
+  const crumb = (label, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "crumb" + (onClick ? "" : " current");
+    b.textContent = label;
+    if (onClick) b.addEventListener("click", onClick);
+    nav.appendChild(b);
+  };
+  crumb(sec.name, state.pub.folder ? () => { state.pub.folder = null; renderPublic(state.pub.items); } : null);
+  if (state.pub.folder) {
+    const sep = document.createElement("span");
+    sep.className = "crumb-sep"; sep.textContent = "›"; nav.appendChild(sep);
+    crumb(state.pub.folder, null);
+  }
+  if (state.isAdmin) {
+    const h = document.createElement("span");
+    h.className = "crumb-note";
+    h.textContent = "widzą wszyscy";
+    nav.appendChild(h);
+  }
+}
+
+function pubFolderRow(f, sectionItems) {
+  const li = document.createElement("li");
+  const n = sectionItems.filter((m) => normName(pubSubjectOf(m)) === normName(f.name)).length;
+  li.appendChild(libCard({
+    kind: "folder", icon: ico("folder"), name: f.name,
+    sub: n ? n + " " + plural(n, "materiał", "materiały", "materiałów") : "pusty",
+    onOpen: () => { state.pub.folder = f.name; state.pub.query = ""; $("#pub-search").value = ""; renderPublic(state.pub.items); },
+    actions: [
+      n && { glyph: ico("download"), label: "Dodaj cały folder do moich", onClick: () => copyPubFolderToMine(f.name, sectionItems) },
+      state.isAdmin && { glyph: ico("trash"), label: "Usuń folder", danger: true, onClick: () => deletePubFolder(f) },
+    ],
+  }));
+  return li;
+}
+
 function renderPublic(allMaterials) {
   scheduleSync();
-  $("#pub-admin-bar").classList.toggle("hidden", !state.isAdmin);
   renderPubSectionTabs();
   const sec = PUB_SECTIONS.find((x) => x.key === state.pub.section) || PUB_SECTIONS[0];
-  $("#pub-admin-bar .lib-crumbs").textContent = sec.name + " · widzą wszyscy";
+  renderPubCrumbs(sec);
+  $("#btn-new-public").classList.toggle("hidden", !state.isAdmin);
+  $("#btn-new-pub-folder").classList.toggle("hidden", !state.isAdmin || !!state.pub.folder);
   const query = state.pub.query;
   const inSection = allMaterials.filter((m) => pubSectionOf(m) === sec.key);
-  const materials = inSection.filter((m) => matchesQuery(m.title, query));
+  const folder = state.pub.folder;
   const list = $("#pub-list");
   list.innerHTML = "";
+  let shown = 0;
+  const add = (li) => { list.appendChild(li); shown++; };
+  if (query) {
+    // Szukanie obejmuje wszystkie foldery (tytuł albo nazwa folderu).
+    inSection.filter((m) => matchesQuery(m.title, query) || matchesQuery(pubSubjectOf(m), query)).forEach((m) => add(pubRow(m)));
+  } else if (!folder) {
+    // Puste foldery w egzaminach widzi tylko admin (tam zwykle mało materiałów).
+    pubFolders(inSection).forEach((f) => {
+      const has = inSection.some((m) => normName(pubSubjectOf(m)) === normName(f.name));
+      if (has || sec.key === "main" || state.isAdmin) add(pubFolderRow(f, inSection));
+    });
+    inSection.filter((m) => !pubSubjectOf(m)).forEach((m) => add(pubRow(m)));
+  } else {
+    inSection.filter((m) => normName(pubSubjectOf(m)) === normName(folder)).forEach((m) => add(pubRow(m)));
+  }
   const empty = $("#pub-empty");
-  empty.textContent = query && inSection.length > 0 ? "Nic nie pasuje do wyszukiwania."
+  empty.textContent = query ? "Nic nie pasuje do wyszukiwania."
+    : folder ? (sec.key === "exams" ? "W tym folderze nie ma jeszcze testów i egzaminów." : "Ten folder jest jeszcze pusty.")
     : sec.key === "exams" ? "Brak testów i egzaminów z poprzednich lat." : "Brak materiałów od autora.";
-  empty.classList.toggle("hidden", materials.length > 0);
-  materials.forEach((m) => list.appendChild(pubRow(m)));
+  empty.classList.toggle("hidden", shown > 0);
+}
+
+/** Admin: nowy (pusty) folder „Od autora”. */
+async function newPubFolder() {
+  const name = await modalPrompt("Nowy folder od autora", "Nazwa folderu (np. przedmiot)", { placeholder: "np. Psychologia kliniczna", okLabel: "Utwórz" });
+  if (!name) return null;
+  const clean = String(name).trim();
+  if (_authorFolders.some((r) => normName(r.name) === normName(clean))) return clean;
+  try { await DB.createAuthorFolder(clean); await loadAuthorFolders(); return clean; }
+  catch (err) { setLibStatus(authorFolderError(err), "err"); return null; }
+}
+$("#btn-new-pub-folder").addEventListener("click", async () => {
+  const name = await newPubFolder();
+  if (name) { setLibStatus(`Utworzono folder „${name}”.`, "ok"); renderPublic(state.pub.items); }
+});
+
+/** Admin: usuwa folder; jego materiały (z obu podzakładek) trafiają do „Bez folderu”. */
+async function deletePubFolder(f) {
+  const inside = (state.pub.items || []).filter((m) => normName(pubSubjectOf(m)) === normName(f.name));
+  const ok = await modalConfirm("Usunąć folder od autora?",
+    `Folder „${f.name}” zniknie u wszystkich.` + (inside.length
+      ? ` Materiały z niego (${inside.length}) nie zostaną usunięte — trafią do „Bez folderu”.`
+      : ""), { danger: true, okLabel: "Usuń folder" });
+  if (!ok) return;
+  try {
+    for (const m of inside) {
+      const saved = await DB.updateMaterial(m.id, { tags: withPubSubject(m.tags, "") });
+      if (!saved) throw new Error("Brak uprawnień do zmiany materiału „" + m.title + "”.");
+    }
+    const rows = _authorFolders.filter((r) => normName(r.name) === normName(f.name));
+    for (const r of rows) await DB.deleteAuthorFolder(r.id);
+    if (state.pub.folder && normName(state.pub.folder) === normName(f.name)) state.pub.folder = null;
+    setLibStatus(`Usunięto folder „${f.name}”.`, "ok");
+  } catch (err) { setLibStatus(authorFolderError(err), "err"); }
+  _pubAt = 0;
+  loadPublic();
+}
+
+/** Admin: przeniesienie materiału autora do innego folderu „Od autora” (zmiana znacznika przedmiotu). */
+async function openPubMovePicker(m, done) {
+  if (!_authorFolders.length) await loadAuthorFolders();
+  const cur = normName(pubSubjectOf(m));
+  const move = async (name) => {
+    try {
+      const saved = await DB.updateMaterial(m.id, { tags: withPubSubject(m.tags, name) });
+      if (!saved) throw new Error("Brak uprawnień do zmiany materiału.");
+      closeModal();
+      _pubAt = 0;
+      showToast(`Przeniesiono „${m.title}” ${name ? "do folderu „" + name + "”" : "do „Bez folderu”"}.`, "ok");
+      done && done();
+    } catch (err) { setLibStatus(adminDeleteError(err), "err"); }
+  };
+  openModal("Przenieś materiał od autora", (body) => {
+    const info = document.createElement("p");
+    info.className = "modal-sub";
+    info.textContent = `„${m.title}” — wybierz folder w „Od autora” (zmiana widoczna u wszystkich).`;
+    body.appendChild(info);
+    const target = (label, icon, isCur, onClick) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "move-target" + (isCur ? " is-current" : "");
+      b.innerHTML = `<span class="move-ico">${ico(icon)}</span><span class="move-name">${escapeHtml(label)}</span>` +
+        (isCur ? `<span class="move-here">tutaj</span>` : "");
+      if (!isCur) b.addEventListener("click", onClick);
+      body.appendChild(b);
+    };
+    target("Bez folderu", "library", !cur, () => move(""));
+    pubFolders(state.pub.items || []).forEach((f) => target(f.name, "folder", normName(f.name) === cur, () => move(f.name)));
+    const nf = document.createElement("button");
+    nf.type = "button";
+    nf.className = "move-newfolder";
+    nf.textContent = "+ Nowy folder";
+    nf.addEventListener("click", async () => { const name = await newPubFolder(); if (name) move(name); });
+    body.appendChild(nf);
+  });
+}
+
+/** Własny folder pierwszego poziomu o danej nazwie (tworzy go, gdy go nie ma). */
+async function ensureMySubjectFolder(cat, name) {
+  await ensureCategoryRootFolders();
+  const root = getCategoryFolder(cat.key);
+  if (!root) throw new Error("Brak folderu „" + cat.name + "”.");
+  const have = state.my.folders.find((f) => f.parent_id === root.id && normName(f.name) === normName(name));
+  if (have) return have;
+  const created = await DB.createFolder(String(name).trim(), root.id);
+  if (created) state.my.folders.push(created);
+  state.my._dirty = true;
+  return created;
+}
+
+/** „Dodaj do moich”: pyta, gdzie zapisać kopię — w folderze jak u autora (tworzy go) albo w wybranym. */
+async function openCopyPicker(m, done) {
+  try { await ensureCategoryRootFolders(); } catch (_) {}
+  const cat = categoryByType(m.type);
+  if (!cat) return setLibStatus("Nie można ustalić typu materiału.", "err");
+  const root = getCategoryFolder(cat.key);
+  const sj = pubSubjectOf(m);
+  const have = sj && root ? state.my.folders.find((f) => f.parent_id === root.id && normName(f.name) === normName(sj)) : null;
+  let busy = false;
+  const copy = async (getFolder) => {
+    if (busy) return; // ochrona przed podwójną kopią
+    busy = true;
+    try {
+      const f = await getFolder();
+      await DB.copyToMine(m.id, f ? f.id : null);
+      closeModal();
+      state.my._dirty = true;
+      showToast(`Skopiowano „${m.title}” do ${f && f.id !== (root && root.id) ? "folderu „" + f.name + "”" : "zakładki „" + cat.name + "”"}.`, "ok");
+      done && done();
+    } catch (err) { setLibStatus(err.message, "err"); }
+    finally { busy = false; }
+  };
+  openModal("Dodaj do moich", (body) => {
+    const info = document.createElement("p");
+    info.className = "modal-sub";
+    info.textContent = `„${m.title}” — gdzie zapisać Twoją kopię w zakładce ${cat.name}?`;
+    body.appendChild(info);
+    if (sj) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "move-target is-suggested";
+      b.innerHTML = `<span class="move-ico">${ico("folder")}</span><span class="move-name">${escapeHtml(sj)}` +
+        `<small>${have ? "tak jak u autora · masz już ten folder" : "tak jak u autora · utworzę ten folder"}</small></span>`;
+      b.addEventListener("click", () => copy(() => ensureMySubjectFolder(cat, sj)));
+      body.appendChild(b);
+      const h = document.createElement("p");
+      h.className = "modal-sub move-or";
+      h.textContent = "Albo wybierz inny folder:";
+      body.appendChild(h);
+    }
+    categoryFolderTree(cat.key).forEach((node) => {
+      if (have && node.id === have.id) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "move-target";
+      b.style.paddingLeft = 12 + node.depth * 18 + "px";
+      b.innerHTML = `<span class="move-ico">${ico(node.isRoot ? "library" : "folder")}</span>` +
+        `<span class="move-name">${escapeHtml(node.isRoot ? cat.name + " (bez folderu)" : node.name)}</span>`;
+      b.addEventListener("click", () => copy(async () => node));
+      body.appendChild(b);
+    });
+    const nf = document.createElement("button");
+    nf.type = "button";
+    nf.className = "move-newfolder";
+    nf.textContent = "+ Nowy folder";
+    nf.addEventListener("click", async () => {
+      const name = await modalPrompt("Nowy folder", "Nazwa folderu", { placeholder: "np. Kolokwium 2", okLabel: "Utwórz" });
+      if (!name) return;
+      try {
+        const created = await DB.createFolder(String(name).trim(), root ? root.id : null);
+        state.my._dirty = true;
+        if (created) state.my.folders.push(created);
+        // modalPrompt zamknął okno wyboru — kopiujemy od razu do nowego folderu
+        await DB.copyToMine(m.id, created ? created.id : null);
+        showToast(`Skopiowano „${m.title}” do folderu „${created ? created.name : name}”.`, "ok");
+        done && done();
+      } catch (e) { setLibStatus(e.message, "err"); }
+    });
+    body.appendChild(nf);
+  });
+}
+
+/** Cały folder autora (bieżąca podzakładka) do moich — do folderu o tej samej nazwie. */
+async function copyPubFolderToMine(name, sectionItems) {
+  const items = sectionItems.filter((m) => normName(pubSubjectOf(m)) === normName(name));
+  const ok = await modalConfirm("Dodać cały folder do moich?",
+    `${items.length} ${plural(items.length, "materiał", "materiały", "materiałów")} z folderu „${name}” trafi do Twoich Fiszek / Testów, do folderu „${name}” (utworzę go, jeśli go nie masz).`,
+    { okLabel: "Dodaj" });
+  if (!ok) return;
+  setLibStatus("Kopiuję…");
+  try {
+    for (const m of items) {
+      const cat = categoryByType(m.type);
+      if (!cat) continue;
+      const f = await ensureMySubjectFolder(cat, name);
+      await DB.copyToMine(m.id, f ? f.id : null);
+    }
+    state.my._dirty = true;
+    setLibStatus(`Dodano do moich: ${items.length} ${plural(items.length, "materiał", "materiały", "materiałów")} z folderu „${name}”.`, "ok");
+  } catch (err) { setLibStatus(err.message, "err"); }
 }
 
 /** Kopia materiału „Od autora” do „Moich materiałów” (korzeń jego kategorii). */
@@ -3648,7 +3935,7 @@ $("#audio-search").addEventListener("input", (e) => {
   renderAudio(state.audio.items);
 });
 
-$("#btn-new-public").addEventListener("click", () => editMaterial(null, { isPublic: true }));
+$("#btn-new-public").addEventListener("click", () => editMaterial(null, { isPublic: true, subject: state.pub.folder || "" }));
 $("#btn-fab").addEventListener("click", () => {
   const cat = categoryByKey(state.my.category);
   openModal("Dodaj", (body) => {
@@ -3726,6 +4013,7 @@ async function editMaterial(id, opts = {}) {
     const names = new Map();
     LIB_CATEGORIES.forEach((c) => { const r = getCategoryFolder(c.key); if (r) state.my.folders.filter((f) => f.parent_id === r.id).forEach((f) => names.set(normName(f.name), f.name)); });
     (state.pub.items || []).forEach((m) => { const sj = pubSubjectOf(m); if (sj) names.set(normName(sj), sj); });
+    _authorFolders.forEach((r) => names.set(normName(r.name), r.name));
     $("#ed-subject-list").innerHTML = [...names.values()].sort((a, b) => a.localeCompare(b, "pl")).map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
     $("#ed-subject").value = opts.subject || "";
   }

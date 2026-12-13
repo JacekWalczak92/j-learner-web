@@ -3,7 +3,7 @@
 //  Eksportuje JLDB. Tokeny trzymane w localStorage (logowanie trwałe).
 // ============================================================================
 
-import { JL_CONFIG } from "./config.js?v=46";
+import { JL_CONFIG } from "./config.js?v=47";
 
 const CFG = JL_CONFIG || {};
 const SB_URL = (CFG.supabaseUrl || "").replace(/\/+$/, "");
@@ -274,6 +274,18 @@ async function copyToMine(id, folderId) {
   return createMaterial({ title: m.title, type: m.type, content: m.content, folderId: folderId || null });
 }
 
+// ── Foldery „Od autora” (tabela author_folders: czytają wszyscy zalogowani, zmienia admin) ──
+function listAuthorFolders() {
+  return rest("/author_folders?select=id,name&order=name.asc");
+}
+function createAuthorFolder(name) {
+  return rest("/author_folders", { method: "POST", prefer: "return=representation", body: { name } })
+    .then((r) => (Array.isArray(r) ? r[0] : r));
+}
+function deleteAuthorFolder(id) {
+  return deleteChecked("/author_folders?id=eq." + encodeURIComponent(id));
+}
+
 // ── Nowości od autora (baner „Nowe materiały”) ─────────────────────────────
 /** Publiczne materiały i nagrania/teksty autora zmienione po `since` (ISO). RLS i tak
  *  zwraca tylko swoje + autora; własne odfiltrowuje app.js (autor nie dostaje swoich nowości). */
@@ -456,6 +468,9 @@ export const JLDB = {
   deleteFolder,
   listMyMaterials,
   listPublicMaterials,
+  listAuthorFolders,
+  createAuthorFolder,
+  deleteAuthorFolder,
   listNews,
   getMaterial,
   createMaterial,

@@ -31,6 +31,11 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   „Od autora · …” w zakładce Audio. Sekcje są rozdzielone: materiały „Od autora” nie pojawiają
   się w „Moich materiałach”, a to, co admin tworzy w „Moich”, zostaje prywatne.
   Wymaga sekcji „Admin: »Od autora«” z `supabase/schema.sql`.
+  **Foldery „Od autora”** (v47) = przedmioty: admin dodaje („Nowy folder”) i usuwa foldery
+  (materiały z usuniętego trafiają do „Bez folderu”) oraz przenosi materiały („Przenieś do folderu”).
+  „Dodaj do moich” pyta, gdzie zapisać kopię: w folderze jak u autora (tworzy go, jeśli go nie masz)
+  albo w wybranym; w menu folderu jest też „Dodaj cały folder do moich”. Wymaga tabeli
+  `author_folders` (sekcja „Foldery »Od autora«” w `supabase/schema.sql`).
 - **„Nowe materiały”** (wiersz na Starcie, lista w oknie) — zalogowany użytkownik widzi, co autor dodał
   lub zmienił: fiszki i testy „Od autora” (**Dodaj do moich** = kopia do własnych, **Otwórz**),
   nagrania MP3 (**Idź tam** / **Odtwórz**) i teksty dla ElevenReadera (**Idź tam** — zakładka Audio
