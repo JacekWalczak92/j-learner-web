@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=47";
-import { JLDB as DB } from "./supabase.js?v=47";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=47";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=47";
-import { STAT_LABS } from "./stats-lab.js?v=47";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=47";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=47";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=47";
-import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=47";
+import { JLParsers as JLP } from "./parsers.js?v=48";
+import { JLDB as DB } from "./supabase.js?v=48";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=48";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=48";
+import { STAT_LABS } from "./stats-lab.js?v=48";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=48";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=48";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=48";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=48";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "47";
+const APP_VERSION = "48";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -4599,6 +4599,7 @@ function startExam(items, { shuffleQ = true, shuffleA = true } = {}) {
   state.test = { queue: shuffleQ ? shuffled(prepared) : prepared, pos: 0, total: prepared.length, correct: 0, locked: false, wrong: [] };
   state.restart = () => startExam(items, { shuffleQ, shuffleA });
   state.testScreenMode = "exam";
+  $("#test-typing").classList.add("hidden");
   showScreen("screen-test");
   renderExam();
 }
@@ -4697,6 +4698,8 @@ function startClassic(items, { shuffleQ = true, shuffleA = true } = {}) {
   state.classic = { queue: order.map((it) => ({ item: it, mode: "abcd" })), total: prepared.length, passed: 0, locked: false };
   state.restart = () => startClassic(items, { shuffleQ, shuffleA });
   state.testScreenMode = "classic";
+  renderTypingToggle();
+  $("#test-typing").classList.remove("hidden");
   showScreen("screen-test");
   renderClassic();
 }
@@ -4761,7 +4764,8 @@ function classicRate(easy) {
   const e = c.queue.shift();
   // Pytań wielokrotnego wyboru nie da się wpisać z pamięci — „Łatwe” od razu je zalicza
   // (wcześniej wracały w kółko jako ABCD i sesja nigdy się nie kończyła).
-  if (easy && isMultiQ(e.item)) {
+  // Tak samo, gdy wpisywanie z pamięci jest wyłączone przełącznikiem.
+  if (easy && (isMultiQ(e.item) || !classicTypingOn())) {
     c.passed++;
     persistProgress("classic", [{ card_key: e.item.key || testKey(e.item), passed: true }]);
     return renderClassic();
@@ -4772,7 +4776,33 @@ function classicRate(easy) {
 }
 /** Podpis pod „Łatwe” zależy od tego, czy pytanie da się potem wpisać z pamięci. */
 function setClassicEasyHint(q) {
-  $("#btn-rate-easy .g-hint").textContent = isMultiQ(q) ? "zaliczam" : "wróci do wpisania";
+  $("#btn-rate-easy .g-hint").textContent = isMultiQ(q) || !classicTypingOn() ? "zaliczam" : "wróci do wpisania";
+}
+/** Przełącznik „Wpisywanie z pamięci” (tylko quiz klasyczny, pamiętany w localStorage).
+ *  Wyłączony: „Łatwe” po ABCD od razu zalicza pytanie, a pytania czekające na wpisanie wracają jako ABCD. */
+const TYPING_KEY = "jl_classic_typing";
+function classicTypingOn() { return localStorage.getItem(TYPING_KEY) !== "0"; }
+function renderTypingToggle() {
+  const on = classicTypingOn();
+  const b = $("#btn-typing");
+  b.textContent = `Wpisywanie z pamięci: ${on ? "wł." : "wył."}`;
+  b.classList.toggle("is-on", on);
+  b.setAttribute("aria-pressed", String(on));
+  $("#typing-note").textContent = on ? "„Łatwe” → pytanie wróci do wpisania" : "„Łatwe” od razu zalicza pytanie";
+}
+function toggleClassicTyping() {
+  const on = !classicTypingOn();
+  try { localStorage.setItem(TYPING_KEY, on ? "1" : "0"); } catch { /* tryb prywatny */ }
+  renderTypingToggle();
+  const c = state.classic;
+  if (!c || state.testScreenMode !== "classic") return;
+  const cur = c.queue[0];
+  if (!on) {
+    const wasText = cur && cur.mode === "text";
+    c.queue.forEach((e) => { if (e.mode === "text") e.mode = "abcd"; });
+    if (wasText) return renderClassic(); // bieżące pytanie od razu jako ABCD
+  }
+  if (cur && cur.mode === "abcd" && c.locked) setClassicEasyHint(cur.item);
 }
 function classicTextShow() {
   const e = state.classic.queue[0];
@@ -4796,6 +4826,7 @@ function finishClassic() {
 $("#btn-rate-hard").addEventListener("click", () => classicRate(false));
 $("#btn-rate-easy").addEventListener("click", () => classicRate(true));
 $("#btn-text-show").addEventListener("click", classicTextShow);
+$("#btn-typing").addEventListener("click", (ev) => { toggleClassicTyping(); ev.currentTarget.blur(); });
 $("#btn-text-pass").addEventListener("click", () => classicTextGrade("pass"));
 $("#btn-text-hard").addEventListener("click", () => classicTextGrade("hard"));
 $("#btn-text-easy").addEventListener("click", () => classicTextGrade("easy"));
