@@ -2976,3 +2976,7 @@ li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius:
 .move-target.is-suggested .move-name { white-space: normal; }
 .move-or { margin: 8px 0 2px; font-size: 0.82rem; }
 .modal-body .move-name { white-space: normal; overflow-wrap: anywhere; }
+
+/* Quiz klasyczny: przełącznik „Wpisywanie z pamięci” */
+.typing-toggle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.typing-note { font-size: 0.8rem; color: var(--muted); }

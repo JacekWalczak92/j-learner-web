@@ -50,7 +50,7 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   (`#/moje/testy/<folder>`, `#/od-autora/egzaminy`, `#/przedmioty/statystyka/cwiczenia`,
   `#/material/<id>`, `#/lab/<id>`), więc odświeżenie i link wracają w to samo miejsce.
 - **Tryby nauki** (jak w aplikacji mobilnej) — wybierane przy starcie materiału:
-  - testy ABCD: **Quiz klasyczny** (ABCD → wpisywanie z pamięci, powtarza aż opanujesz),
+  - testy ABCD: **Quiz klasyczny** (ABCD → wpisywanie z pamięci, powtarza aż opanujesz; przełącznik „Wpisywanie z pamięci: wył.” w trakcie quizu sprawia, że „Łatwe” od razu zalicza pytanie),
     **Sesja testowa** (ABCD, wynik na końcu, powtórka błędnych), **Fiszki**
     (pokaż odpowiedź → Powtórz / Trudne / Dobre / Łatwe);
   - fiszki: **Nauka** (przerabiasz całość, karta wraca aż „Łatwe") i **Przegląd**
