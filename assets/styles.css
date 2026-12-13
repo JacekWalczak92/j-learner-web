@@ -2969,3 +2969,10 @@ li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius:
 .lib-group .ico { width: 16px; height: 16px; color: var(--amber); }
 .lib-list > li.lib-hint { padding: 10px 4px 0; color: var(--muted); font-size: 0.9rem; background: none; border: 0; box-shadow: none; }
 .lib-ico.pub { background: var(--amber-soft); color: var(--amber-600, var(--amber)); }
+
+/* ── Foldery „Od autora” i wybór folderu przy „Dodaj do moich” ─────────────── */
+.crumb-note { margin-left: 6px; color: var(--muted-2); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.move-target.is-suggested { border-color: var(--indigo); background: var(--indigo-soft); }
+.move-target.is-suggested .move-name { white-space: normal; }
+.move-or { margin: 8px 0 2px; font-size: 0.82rem; }
+.modal-body .move-name { white-space: normal; overflow-wrap: anywhere; }

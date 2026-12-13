@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=46" />
+  <link rel="stylesheet" href="assets/styles.css?v=47" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -197,10 +197,11 @@
 
       <div id="tab-public" class="hidden">
         <div id="pub-section-tabs" class="category-tabs pub-section-tabs" role="tablist" aria-label="Podzakładki „Od autora”"></div>
-        <div id="pub-admin-bar" class="lib-bar hidden">
-          <span class="lib-crumbs">Od autora · widzą wszyscy</span>
+        <div id="pub-admin-bar" class="lib-bar">
+          <nav id="pub-crumbs" class="lib-crumbs" aria-label="Foldery od autora"></nav>
           <div class="lib-actions">
-            <button id="btn-new-public" class="btn btn-primary btn-sm" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Nowy materiał</button>
+            <button id="btn-new-pub-folder" class="btn btn-ghost btn-sm hidden" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Nowy folder</button>
+            <button id="btn-new-public" class="btn btn-primary btn-sm hidden" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Nowy materiał</button>
           </div>
         </div>
         <div class="lib-tools">
@@ -704,6 +705,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=46"></script>
+  <script type="module" src="assets/app.js?v=47"></script>
 </body>
 </html>

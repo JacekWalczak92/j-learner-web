@@ -34,6 +34,15 @@ const LIP = "prof. Małgorzata Lipowska", KON = "prof. Roman Konarski", FAN = "d
   MUR = "mgr Natalia Murawska", LUS = "mgr Piotr Luszuk", GAJ = "mgr Anna Gajda";
 const S205 = "Aula S205";
 
+/** Domyślne foldery przedmiotów w Fiszkach i Testach na ten semestr (tworzone raz na konto i urządzenie,
+ *  jak data/SemesterFolders.kt w aplikacji na telefon — nazwy muszą się zgadzać). Nowy semestr = nowy key i lista. */
+export const SEMESTER_FOLDERS = {
+  key: "2026-zima",
+  names: ["Introduction to psychology", "Ochrona własności intelektualnej", "Podstawy statystyki psychologicznej",
+    "Psychologia edukacyjna", "Psychologia kliniczna dzieci i młodzieży", "Psychologia poznania społecznego",
+    "Psychologia różnic indywidualnych", "Psychologia wychowawcza", "Socjologia"],
+};
+
 export const PLAN = {
   title: "Psychologia II rok · grupa 2",
   term: "semestr zimowy 2026/27",

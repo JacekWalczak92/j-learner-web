@@ -355,3 +355,30 @@ drop policy if exists "shared_terms_delete" on public.shared_terms;
 create policy "shared_terms_delete" on public.shared_terms
   for delete to authenticated using (auth.uid() = user_id or public.is_author(auth.uid()));
 
+
+-- ── Foldery „Od autora” (web v47) ────────────────────────────────────────────
+--  Lista folderów (przedmiotów) w „Od autora”: czytają wszyscy zalogowani, dodaje/usuwa
+--  konto z app_authors. Materiał należy do folderu przez znacznik `przedmiot:Nazwa` w tags.
+create table if not exists public.author_folders (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists author_folders_name_key on public.author_folders (lower(name));
+alter table public.author_folders enable row level security;
+drop policy if exists author_folders_select on public.author_folders;
+create policy author_folders_select on public.author_folders
+  for select to authenticated using (true);
+drop policy if exists author_folders_insert on public.author_folders;
+create policy author_folders_insert on public.author_folders
+  for insert to authenticated with check (public.is_author(auth.uid()));
+drop policy if exists author_folders_delete on public.author_folders;
+create policy author_folders_delete on public.author_folders
+  for delete to authenticated using (public.is_author(auth.uid()));
+grant select, insert, delete on public.author_folders to authenticated;
+-- Startowe foldery: przedmioty semestru zimowego 2026/27 (jak SEMESTER_FOLDERS w assets/plan.js).
+insert into public.author_folders (name) values
+  ('Introduction to psychology'), ('Ochrona własności intelektualnej'), ('Podstawy statystyki psychologicznej'),
+  ('Psychologia edukacyjna'), ('Psychologia kliniczna dzieci i młodzieży'), ('Psychologia poznania społecznego'),
+  ('Psychologia różnic indywidualnych'), ('Psychologia wychowawcza'), ('Socjologia')
+on conflict do nothing;
