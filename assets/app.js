@@ -8,18 +8,18 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=48";
-import { JLDB as DB } from "./supabase.js?v=48";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=48";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=48";
-import { STAT_LABS } from "./stats-lab.js?v=48";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=48";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=48";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=48";
-import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=48";
+import { JLParsers as JLP } from "./parsers.js?v=49";
+import { JLDB as DB } from "./supabase.js?v=49";
+import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=49";
+import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=49";
+import { STAT_LABS } from "./stats-lab.js?v=49";
+import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=49";
+import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=49";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=49";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=49";
 
 const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "48";
+const APP_VERSION = "49";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -586,6 +586,7 @@ function renderTermsList(body) {
     `<div class="tm-actions">` +
       (state.terms.fallback ? "" : `<button class="btn btn-primary btn-sm" type="button" data-add>${ico("plus")}Dodaj termin</button>`) +
       (dated.length ? `<button class="btn btn-ghost btn-sm" type="button" data-ics>${ico("download")}Do kalendarza (.ics)</button>` : "") +
+      `<a class="btn btn-ghost btn-sm" href="https://wns.ug.edu.pl/strona/115603/egzaminy-i-zaliczenia-st-niestacjonarne" target="_blank" rel="noopener noreferrer">${ico("link")}WNS Terminy zaliczeń</a>` +
     `</div>` +
     (state.terms.fallback ? `<p class="tm-warn">${ico("alert")}Nie udało się pobrać wspólnych terminów${state.terms.err ? " (" + escapeHtml(state.terms.err) + ")" : ""}. Pokazuję zapisaną listę z 16.11 — bez dodawania i edycji.</p>` : "") +
     (all.length ? "" : `<p class="tm-empty">Nie ma jeszcze żadnych terminów. Dodaj pierwszy — zobaczą go wszyscy.</p>`) +
