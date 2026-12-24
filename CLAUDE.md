@@ -46,7 +46,7 @@ Edge Function `publish-material`).
 | `assets/plan.js` | Zakładka „Plan” (`#/plan`, `renderPlan` w `app.js`, sekcja PLAN ZAJĘĆ): plan grupy 2 (Psychologia II rok, zima 2026/27) z kalendarza ICS. `PLAN.days` = `[data, [[blok, "W1"/"C3", klucz przedmiotu, sala, prowadzący, { off?, note? }]]]`, bloki godzin w `SLOTS` (czas polski), nazwy w `SUBJ` (jak w `sesja.js` — terminy z `shared_terms` pokazują się przy zajęciach). Grupowanie w zjazdy (`planWeekends`), „teraz” w strefie Europe/Warsaw (`warsawNow`). Karta „Trwa teraz / Następne zajęcia”, minione zjazdy zwinięte. Nowy plan = podmień `PLAN.days` i uruchom `node tools/plan-ics.mjs` (odświeża `plan-gr2.ics` — subskrypcja kalendarza „Dodaj do Kalendarza”, `planCalendarHtml`; `sw.js` nie przechwytuje `.ics`). |
 | `assets/config.js` | `JL_CONFIG` = `{ supabaseUrl, supabaseAnonKey }`. |
 | `assets/styles.css` | Cały wygląd. Od v29 na końcu blok „szata Żywa” — tokeny kolorów (ciemny domyślnie, jasny w `prefers-color-scheme: light`), wypukłe przyciski (`--press`, `--brand-press`), pasek zakładek na dole (≤760 px), tryb skupienia (`body.is-focus`). Kolory tylko przez tokeny. Uwaga: CSP zabrania atrybutu `style="…"` w HTML — dynamiczne wartości ustawiaj przez `el.style.setProperty`. |
-| `assets/fonts/` | Plus Jakarta Sans (woff2, OFL), ładowana lokalnie (`font-src 'self'`). |
+| `assets/fonts/` | Baloo 2 (nagłówki, przyciski) i Nunito (tekst), woff2 latin + latin-ext, licencja w `OFL.txt`, ładowane lokalnie (`font-src 'self'`). |
 | Ikony | Sprite SVG na początku `<body>` w `index.html` (`<symbol id="i-…">`); w JS helper `ico("nazwa")`. Nie używaj emoji jako ikon interfejsu. |
 | `sw.js` | Service worker: cache shellu (cache-first dla zasobów z `?v=`). |
 | `manifest.webmanifest`, `assets/icons/` | PWA. Logo (od v41): ikony `icon-192/512`, `icon-maskable-512` (logo pomniejszone na tle, bezpieczna strefa), `apple-touch-icon` (180, bez przezroczystości), `favicon-32`, `logo-128` (w nagłówku, `img.brand-mark`) — wszystkie z jednego kwadratowego PNG. |
@@ -120,7 +120,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **51**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **52**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `sesja.js` i `plan.js`, w dynamicznych importach w `loadCourses()` (`neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`) oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
@@ -164,6 +164,15 @@ wszędzie ten sam numer. Bez tego użytkownicy (zwłaszcza PWA) dostaną stary k
   z `jl_recent:<uid>`), wyszarzenie. Foldery: `folderCounts` (własne z `DB.listMyMaterialRefs` + od autora z przedmiotu).
 - Start: „Ostatnio uczone” (`renderRecent`, `#start-recent`, do 3 pozycji poza kartą „Kontynuuj”); `#tab-start.is-returning` chowa opisy kafelków.
 - Logowanie: przycisk „pokaż hasło” (`#btn-pass-show`).
+
+## Szata „Naklejki” (v52)
+
+- Tokeny na początku bloku v29 w `styles.css`, reguły szaty w bloku „v52” na końcu pliku. Karta = `--surface` + kontur `--lw`/`--line` + twardy cień `--shadow-sm`;
+  zaznaczenie = `--st-yellow`, główny przycisk = `--st-pink`; na pełnych kolorach `--st-*` tekst zawsze `--st-ink`.
+- Tło strony jest kolorowe (jasny motyw: niebieskie, w nauce `body.is-focus` żółte; ciemny: granat). Tekst wprost na tle bierze `--page-*`,
+  tekst na kartach `--p-*`. **Nowy element z tekstem poza kartą dopisz do listy „Tekst wprost na kolorowym tle strony”**, inaczej będzie nieczytelny w jasnym motywie.
+- `theme-color` w jasnym motywie zmienia `showScreen` (`#theme-light`). Werdykt po odpowiedzi w quizie: `#rate-verdict`, `#test-rating.is-bad`.
+- Start: karta „Ucz się dalej” (`renderContinueCard`, stos kart = `::before`/`::after`), podtytuł `#start-sub`; od 900 px dwie kolumny.
 
 ## Historia przeglądarki (wstecz/dalej)
 

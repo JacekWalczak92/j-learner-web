@@ -8,8 +8,8 @@
   />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f4f2ff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#141127" media="(prefers-color-scheme: dark)" />
+  <meta id="theme-light" name="theme-color" content="#4a63e6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171a3e" media="(prefers-color-scheme: dark)" />
   <title>J-Learner</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
@@ -19,8 +19,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
-  <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=51" />
+  <link rel="preload" href="assets/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="assets/styles.css?v=52" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -157,10 +158,10 @@
       <p id="lib-status" class="status lib-status" role="status" aria-live="polite"></p>
 
       <div id="tab-start">
-        <div class="start-head"><h2 id="start-hello" class="start-title">Cześć!</h2><p class="start-sub">Co dziś robimy?</p></div>
-        <div id="start-plan"></div>
+        <div class="start-head"><h2 id="start-hello" class="start-title">Cześć!</h2><p id="start-sub" class="start-sub">Co dziś robimy?</p></div>
         <div id="continue-box"></div>
         <div id="start-recent"></div>
+        <div id="start-plan"></div>
         <div id="start-term"></div>
         <div id="news-box" class="news-line hidden" aria-live="polite"></div>
         <div class="start-grid">
@@ -613,6 +614,7 @@
         <button id="btn-test-next" class="btn btn-primary" type="button" disabled>Dalej</button>
       </div>
       <div id="test-rating" class="session-controls grade-controls hidden">
+        <p id="rate-verdict" class="rate-verdict" role="status"></p>
         <button id="btn-rate-hard" class="btn btn-grade g-hard" type="button"><span class="g-label">Trudne</span><span class="g-hint">wróci jako ABCD</span></button>
         <button id="btn-rate-easy" class="btn btn-grade g-easy" type="button"><span class="g-label">Łatwe</span><span class="g-hint">wróci do wpisania</span></button>
         <button id="btn-rate-next" class="btn btn-primary btn-rate-next hidden" type="button"><span class="g-label">Dalej</span><span class="g-hint">to pytanie wróci za chwilę</span></button>
@@ -724,6 +726,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=51"></script>
+  <script type="module" src="assets/app.js?v=52"></script>
 </body>
 </html>
