@@ -1092,7 +1092,7 @@ select.text-input {
 .answer.selected .answer-key { background: var(--indigo); color: #fff; }
 .answer.correct.missed { border-style: dashed; }
 .answer.correct.missed::after {
-  content: "pominięta";
+  content: attr(data-tag);
   margin-left: auto;
   font-size: 0.72rem;
   font-weight: 800;
@@ -3020,3 +3020,37 @@ li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius:
 .edf-ex { font-size: 0.9rem; }
 .edf-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .edf-count { color: var(--muted); font-size: 0.86rem; font-weight: 650; }
+
+/* Quiz klasyczny po złej odpowiedzi (v51): jeden „Dalej” zamiast ocen */
+.btn-rate-next { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; min-height: 56px; }
+.btn-rate-next.hidden { display: none; }
+.btn-rate-next .g-label { font-weight: 800; }
+.btn-rate-next .g-hint { font-size: 0.74rem; font-weight: 600; opacity: 0.85; }
+
+/* ── Listy: postęp, ▶ nauka od razu, puste foldery (v51) ─────────────────── */
+.lib-prog { display: block; height: 4px; margin-top: 6px; border-radius: 4px; background: var(--surface-3); overflow: hidden; max-width: 220px; }
+.lib-prog span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--indigo); }
+.lib-prog.is-done span { background: var(--ok); }
+.lib-play {
+  flex: none; align-self: center; width: 40px; height: 40px; margin: 0 2px 0 4px;
+  display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--indigo-soft); color: var(--indigo);
+}
+.lib-play .ico { width: 18px; height: 18px; fill: currentColor; }
+.lib-play:hover { background: var(--indigo); color: #fff; }
+.lib-rowwrap.is-dim { opacity: 0.55; }
+.lib-rowwrap.is-dim:hover, .lib-rowwrap.is-dim:focus-within { opacity: 1; }
+
+/* Start dla powracających: „Ostatnio uczone”, kafelki bez opisów */
+#start-recent .recent-list { margin: 0 0 14px; }
+#tab-start.is-returning .start-desc { display: none; }
+
+/* Logowanie: pokaż hasło */
+.pass-wrap { position: relative; display: block; }
+.pass-wrap .text-input { width: 100%; padding-right: 48px; }
+.pass-show {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 10px;
+}
+.pass-show:hover { color: var(--ink); }

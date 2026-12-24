@@ -136,6 +136,9 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   w Supabase (Authentication → URL Configuration) na adres wdrożonej strony.
 - **PWA** — aplikację można zainstalować na ekranie głównym telefonu (manifest + ikony; logo „JL” z gwiazdkami od v41);
   service worker cache'uje shell aplikacji, więc otwiera się także offline.
+- **Wygoda (v51)** — w Quizie klasycznym po złej odpowiedzi jest jeden „Dalej” (pytanie wraca samo); na listach postęp
+  „x/y opanowane” z paskiem i przycisk ▶ (nauka od razu w ostatnim trybie); przy folderach liczba materiałów, puste wyszarzone;
+  na Starcie „Ostatnio uczone”; przy logowaniu „pokaż hasło”. Naprawione: tryb „Fiszki” w teście nie pomijał zaliczonych pytań.
 - **Nauka bez internetu** (od v50) — każda lista i każdy otwarty materiał zostaje w pamięci urządzenia
   (Cache Storage, osobno dla konta, czyszczone przy wylogowaniu). Bez sieci w nagłówku jest plakietka „Offline”,
   działają materiały otwarte wcześniej, a oceny czekają w kolejce i wysyłają się po powrocie sieci.
