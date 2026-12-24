@@ -120,10 +120,10 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **49**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **50**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
-2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`, `sesja.js` i `plan.js` oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
+2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `sesja.js` i `plan.js`, w dynamicznych importach w `loadCourses()` (`neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`) oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
 3. `assets/supabase.js` — `?v=N` w imporcie `config.js`,
 4. `sw.js` — stała `VERSION` (nowy plik JS dopisz też do listy `SHELL`).
 
@@ -139,6 +139,19 @@ wszędzie ten sam numer. Bez tego użytkownicy (zwłaszcza PWA) dostaną stary k
   trybu, edycja/zapis materiału, brak błędów w konsoli.
 - Zmiany w `supabase/schema.sql` nie aplikują się same — trzeba je wkleić w Supabase
   SQL Editor (pisz je idempotentnie: `if not exists`, `drop policy if exists`).
+
+## Kursy ładowane leniwie, offline, edytor-formularz (v50)
+
+- Moduły kursów (`neuro.js`, `stats*.js`, `percep.js`) nie są importowane statycznie: `loadCourses()` w `app.js`
+  wczytuje je przy pierwszym wejściu (`showSubject`, `applyRoute` dla kursów i `#/lab/<id>`) i przypisuje do zmiennych
+  `let` o tych samych nazwach. Kod używający ich musi być osiągalny dopiero po `loadCourses()` (`coursesReady`).
+- Offline: `rest()` w `supabase.js` zapisuje każdy udany GET (i `rpc/is_author`) w Cache Storage `jl-data-v1`
+  (klucz z `user_id`), a przy błędzie sieci oddaje zapisaną kopię i wysyła zdarzenie `jl-offline` (plakietka `#offline-pill`).
+  `signOut` czyści tę pamięć. Postęp offline: bufor `jl_pending_progress` + `listProgressMerged` (nakłada niewysłane oceny).
+- Konto autora: `state.isAdmin` startuje z localStorage `jl_admin:<uid>`, `DB.isAuthor()` sprawdza w tle.
+- Foldery semestru: znacznik „utworzone” w `user_metadata.jl_sem_folders` (`DB.updateUserData`), wspólny dla urządzeń.
+- Edytor: tryb Formularz/Tekst (`edMode`, localStorage `jl_ed_mode`); formularz przepisuje `#ed-content` przy każdej
+  zmianie (`edSerialize`), z tekstu do formularza tylko gdy cała treść pasuje do formatu (`edParse`).
 
 ## Historia przeglądarki (wstecz/dalej)
 

@@ -21,7 +21,9 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   Przedmiot materiału autora = znacznik `przedmiot:Nazwa_z_podkreśleniami` w `tags`; admin ustawia go w edytorze
   (pole „Przedmiot”), a aplikacja na telefon wysyła nazwę folderu talii/testu.
 - **Moje materiały** — foldery (zagnieżdżone), tworzenie/edycja/usuwanie testów i fiszek,
-  wbudowany edytor z wykrywaniem formatu, import z pliku. Nowe konto dostaje dwa
+  wbudowany edytor z wykrywaniem formatu, import z pliku. Od v50 edytor ma dwa tryby: **Formularz**
+  (pole na pytanie, cztery odpowiedzi z kwadracikiem „poprawna”, wyjaśnienie; przy fiszkach przód / tył / notatka)
+  i **Tekst** (format Q:/A:… albo przód;tył). Formularz zapisuje ten sam tekst, więc telefon i pliki działają bez zmian. Nowe konto dostaje dwa
 - **Foldery materiałów** — folder wybierasz **w edytorze** (pole „Folder”) przy tworzeniu i edycji materiału, albo szybko przyciskiem **↪** w wierszu materiału. Wybór „góra sekcji” = materiał poza folderem (usunięcie z folderu). Przenosić można tylko w obrębie tej samej sekcji (Fiszki / Testy ABCD).
   domyślne foldery: **Testy ABCD** i **Fiszki**.
 - **Od autora** — publiczne materiały, które publikujesz; każdy może je otworzyć lub
@@ -134,6 +136,9 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
   w Supabase (Authentication → URL Configuration) na adres wdrożonej strony.
 - **PWA** — aplikację można zainstalować na ekranie głównym telefonu (manifest + ikony; logo „JL” z gwiazdkami od v41);
   service worker cache'uje shell aplikacji, więc otwiera się także offline.
+- **Nauka bez internetu** (od v50) — każda lista i każdy otwarty materiał zostaje w pamięci urządzenia
+  (Cache Storage, osobno dla konta, czyszczone przy wylogowaniu). Bez sieci w nagłówku jest plakietka „Offline”,
+  działają materiały otwarte wcześniej, a oceny czekają w kolejce i wysyłają się po powrocie sieci.
   Na iPhonie (brak przycisku „Zainstaluj”) przy pierwszej wizycie i w menu konta → „Dodaj do ekranu
   początkowego” jest instrukcja „Udostępnij → Do ekranu początkowego”; na Androidzie ta pozycja otwiera
   natywne okno instalacji.
@@ -212,7 +217,7 @@ Frontend to moduły ES z cache-bustingiem `?v=N` oraz service worker z własną 
 Przy każdym wydaniu podbij numer wersji w **czterech** miejscach:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
-2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js` i `neuro.js` (i stała `APP_VERSION`),
+2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `sesja.js`, `plan.js`, w `loadCourses()` (neuro, stats, stats-lab, stats-sense, percep) i stała `APP_VERSION`,
 3. `assets/supabase.js` — `?v=N` w imporcie `config.js`,
 4. `sw.js` — stała `VERSION` (zmienia nazwę cache i wymusza odświeżenie shellu).
 

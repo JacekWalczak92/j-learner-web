@@ -2248,7 +2248,16 @@ img.brand-mark { display: block; object-fit: cover; background: #5470ed; }
 .brand-name { font-weight: 800; letter-spacing: -0.02em; font-size: 1.08rem; }
 .brand-sub { color: var(--muted); font-size: 0.78rem; }
 
-.user-box { position: relative; width: auto; }
+.user-box { position: relative; width: auto; display: flex; align-items: center; gap: 8px; }
+/* Tryb offline (v50): plakietka przy koncie, gdy dane idą z pamięci urządzenia */
+.offline-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--amber); background: var(--amber-soft); color: var(--amber);
+  font: 700 0.82rem var(--font-body); cursor: pointer;
+}
+.offline-pill .ico { width: 14px; height: 14px; }
+.offline-pill.hidden { display: none; }
 .account-btn {
   width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center;
@@ -2980,3 +2989,34 @@ li.is-flash > .lib-rowwrap { animation: news-flash 2.4s ease-out; border-radius:
 /* Quiz klasyczny: przełącznik „Wpisywanie z pamięci” */
 .typing-toggle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
 .typing-note { font-size: 0.8rem; color: var(--muted); }
+
+/* ── Edytor: formularz pytań i fiszek (v50) ───────────────────────────────── */
+.ed-mode-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ed-modes { margin-bottom: 0; }
+.ed-mode { min-height: 34px; padding: 4px 12px; }
+.ed-form { display: flex; flex-direction: column; gap: 10px; }
+.edf-hint { margin: 0; color: var(--muted); font-size: 0.84rem; font-weight: 500; }
+.edf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.edf-item {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.edf-head { display: flex; align-items: center; justify-content: space-between; }
+.edf-num { color: var(--muted); font-size: 0.8rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; }
+.edf-del { width: 34px; height: 34px; }
+.edf-item:last-child .edf-del { visibility: hidden; } /* ostatnia = puste miejsce na nową pozycję */
+.edf-item textarea.text-input { resize: vertical; min-height: 54px; font: inherit; color: var(--ink); }
+.edf-ans { display: flex; align-items: center; gap: 8px; }
+.edf-ans .text-input { flex: 1; min-width: 0; }
+.edf-check {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-width: 54px; min-height: 40px; padding: 0 8px; border-radius: 10px;
+  border: 1px solid var(--border-strong); color: var(--ink); font-weight: 800; cursor: pointer;
+}
+.edf-check input { width: 18px; height: 18px; accent-color: var(--ok); margin: 0; }
+.edf-ans.is-ok .edf-check { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.edf-ans.is-ok .text-input { border-color: var(--ok); }
+.edf-ex { font-size: 0.9rem; }
+.edf-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.edf-count { color: var(--muted); font-size: 0.86rem; font-weight: 650; }

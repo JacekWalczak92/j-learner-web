@@ -3,7 +3,7 @@
 //  Eksportuje JLDB. Tokeny trzymane w localStorage (logowanie trwałe).
 // ============================================================================
 
-import { JL_CONFIG } from "./config.js?v=49";
+import { JL_CONFIG } from "./config.js?v=50";
 
 const CFG = JL_CONFIG || {};
 const SB_URL = (CFG.supabaseUrl || "").replace(/\/+$/, "");
@@ -76,9 +76,62 @@ function translateAuthError(msg) {
   return msg;
 }
 
+// ── Tryb offline: ostatnie odpowiedzi z bazy w Cache Storage ──────────────────
+// Każdy udany odczyt (listy, otwarty materiał, postęp, terminy) zostaje zapisany osobno dla konta.
+// Bez sieci rest() oddaje zapisaną wersję, więc to, co już było otwarte, działa w pociągu czy w metrze.
+// Zapisy offline: postęp czeka w kolejce (jl_pending_progress w app.js), reszta zgłasza brak połączenia.
+const OFFLINE_CACHE = "jl-data-v1";
+let offline = false;
+function setOffline(v) {
+  if (offline === v) return;
+  offline = v;
+  try { window.dispatchEvent(new CustomEvent("jl-offline", { detail: v })); } catch (_) {}
+}
+function isOffline() { return offline; }
+const hasCacheApi = () => typeof caches !== "undefined";
+function offlineKey(path) {
+  return SB_URL + "/__offline/" + encodeURIComponent(getUserId() || "anon") + path;
+}
+function cachePut(path, data) {
+  if (!hasCacheApi() || !getUserId()) return;
+  const resp = new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
+  caches.open(OFFLINE_CACHE).then((c) => c.put(offlineKey(path), resp)).catch(() => {});
+}
+async function cacheGet(path) {
+  if (!hasCacheApi() || !getUserId()) return undefined;
+  try {
+    const hit = await (await caches.open(OFFLINE_CACHE)).match(offlineKey(path));
+    return hit ? await hit.json() : undefined;
+  } catch (_) { return undefined; }
+}
+function clearOfflineCache() {
+  if (hasCacheApi()) caches.delete(OFFLINE_CACHE).catch(() => {});
+}
+
+/** REST z zapasem offline: odczyty (GET i is_author) przy braku sieci wracają z pamięci urządzenia. */
+async function rest(path, opts = {}) {
+  const method = opts.method || "GET";
+  const cacheable = method === "GET" || path === "/rpc/is_author";
+  try {
+    const data = await restNet(path, opts);
+    setOffline(false);
+    if (cacheable) cachePut(path + (method === "GET" ? "" : "#" + method), data);
+    return data;
+  } catch (e) {
+    if (e && e.isNetwork) {
+      if (cacheable) {
+        const hit = await cacheGet(path + (method === "GET" ? "" : "#" + method));
+        if (hit !== undefined) { setOffline(true); return hit; }
+      }
+      setOffline(true);
+    }
+    throw e;
+  }
+}
+
 /** REST (PostgREST) z auto-odświeżaniem tokenu przy 401 i obsługą wygaśnięcia sesji.
  *  keepalive=true pozwala dokończyć zapis nawet przy zamykaniu strony (flush postępu). */
-async function rest(path, { method = "GET", body, prefer, keepalive = false } = {}) {
+async function restNet(path, { method = "GET", body, prefer, keepalive = false } = {}) {
   const doFetch = async () => {
     const headers = { apikey: SB_KEY, "Content-Type": "application/json" };
     if (session && session.access_token) headers.Authorization = "Bearer " + session.access_token;
@@ -189,7 +242,29 @@ async function updatePasswordWithToken(accessToken, refreshToken, newPassword) {
   return data;
 }
 
+/** Dopisuje dane do user_metadata konta (np. znaczniki „już zrobione” wspólne dla wszystkich urządzeń). */
+async function updateUserData(data) {
+  if (!session || !session.access_token) return null;
+  const put = () => fetch(SB_URL + "/auth/v1/user", {
+    method: "PUT",
+    headers: { apikey: SB_KEY, "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+    body: JSON.stringify({ data }),
+  });
+  let resp;
+  try {
+    resp = await put();
+    if (resp.status === 401 && (await tryRefresh())) resp = await put();
+  } catch (e) {
+    throw asNetworkError(e);
+  }
+  if (!resp.ok) throw new Error("Błąd " + resp.status);
+  const user = await resp.json().catch(() => null);
+  if (user && user.id && session) saveSession({ ...session, user });
+  return user;
+}
+
 function signOut() {
+  clearOfflineCache(); // zapisane materiały należą do tego konta — nie zostawiamy ich na wspólnym komputerze
   if (session && session.access_token) {
     fetch(SB_URL + "/auth/v1/logout", {
       method: "POST",
@@ -459,6 +534,8 @@ export const JLDB = {
   requestPasswordReset,
   updatePasswordWithToken,
   getUser,
+  isOffline,
+  updateUserData,
   getUserId,
   signIn,
   signUp,

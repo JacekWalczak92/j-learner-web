@@ -8,18 +8,39 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=49";
-import { JLDB as DB } from "./supabase.js?v=49";
-import { NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } from "./neuro.js?v=49";
-import { STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } from "./stats.js?v=49";
-import { STAT_LABS } from "./stats-lab.js?v=49";
-import { SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } from "./stats-sense.js?v=49";
-import { PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } from "./percep.js?v=49";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=49";
-import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=49";
+import { JLParsers as JLP } from "./parsers.js?v=50";
+import { JLDB as DB } from "./supabase.js?v=50";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=50";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=50";
 
-const ALL_LABS = [...STAT_LABS, ...PERCEP_LABS]; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
-const APP_VERSION = "49";
+// ── Kursy (Neuro EN, Statystyka, Sensation & perception) ładowane dopiero przy wejściu ──
+// To ~400 KB kodu, którego większość osób (same fiszki i testy) nie używa — start jest lżejszy.
+// Po loadCourses() zmienne poniżej działają jak zwykłe importy.
+let NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks;
+let STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt;
+let STAT_LABS, SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById;
+let PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById;
+let ALL_LABS = []; // laboratoria Statystyki + eksperymenty z psychologii (trasa #/lab/<id>)
+let _courses = null, coursesReady = false;
+function loadCourses() {
+  if (!_courses) {
+    _courses = Promise.all([
+      import("./neuro.js?v=50"), import("./stats.js?v=50"), import("./stats-lab.js?v=50"),
+      import("./stats-sense.js?v=50"), import("./percep.js?v=50"),
+    ]).then(([n, s, l, se, p]) => {
+      ({ NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } = n);
+      ({ STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } = s);
+      ({ STAT_LABS } = l);
+      ({ SENSE_TOPICS, SENSE_MIX_SIZE, senseMixGens, senseGenById } = se);
+      ({ PERCEP_DECKS, PERCEP_FILL, PERCEP_TOPICS, PERCEP_LABS, PERCEP_MIX_SIZE, percepMixGens, percepGenById } = p);
+      ALL_LABS = [...STAT_LABS, ...PERCEP_LABS];
+      setStatsLevel(statsLevel);
+      coursesReady = true;
+    }).catch((e) => { _courses = null; throw e; });
+  }
+  return _courses;
+}
+const APP_VERSION = "50";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -264,6 +285,8 @@ async function applyRoute(hash, { initial = false } = {}) {
   const r = parseRoute(hash);
   const scr = document.body.dataset.screen;
   if (!initial && ACTIVITY_SCREENS.has(scr) && !leaveActivity()) return;
+  // Kursy i laboratoria wczytują się przy pierwszym wejściu — przed ustawieniem widoku, żeby historia się zgadzała.
+  if ((r.kind === "lab" || (r.kind === "lib" && r.subj && r.subj !== "psych")) && !coursesReady) await loadCourses().catch(() => {});
   _navBusy = true;
   try {
     if (r.kind === "lib") applyLibRoute(r);
@@ -374,7 +397,15 @@ async function enterApp() {
   $("#drive-links").classList.remove("hidden");
   setRootLibraryView();
   state.my._dirty = true;
-  state.isAdmin = await DB.isAuthor();
+  // Konto autora: od razu z pamięci (bez czekania na serwer), sprawdzenie w tle.
+  const adminKey = "jl_admin:" + (u ? u.id : "");
+  state.isAdmin = localStorage.getItem(adminKey) === "1";
+  DB.isAuthor().then((v) => {
+    try { localStorage.setItem(adminKey, v ? "1" : "0"); } catch (_) {}
+    if (v === state.isAdmin || !DB.getUser()) return;
+    state.isAdmin = v;
+    if (_navReady && document.body.dataset.screen === "screen-library") applyRoute(location.hash);
+  });
   loadTerms(); // w tle: plakietka w menu konta + terminy w planie
   loadNews(); // w tle: baner „Nowe materiały”
   showScreen("screen-library");
@@ -409,7 +440,18 @@ async function ensureCategoryRootFolders() {
 /** Foldery przedmiotów semestru w Fiszkach i Testach — raz na semestr (usunięty folder nie wraca). */
 async function ensureSemesterFolders(folders) {
   const key = "jl_sem_folders:" + DB.getUserId();
-  if (localStorage.getItem(key) === SEMESTER_FOLDERS.key) return;
+  const sem = SEMESTER_FOLDERS.key;
+  const meta = (DB.getUser() || {}).user_metadata || {};
+  // Znacznik „już utworzone” jest w koncie (user_metadata), więc działa na każdym urządzeniu;
+  // localStorage zostaje jako szybka ścieżka i przenosi stary znacznik z urządzenia do konta.
+  const markAccount = () => DB.updateUserData({ jl_sem_folders: sem }).catch(() => {});
+  const markLocal = () => { try { localStorage.setItem(key, sem); } catch (_) {} };
+  if (meta.jl_sem_folders === sem) { markLocal(); return; }
+  if (localStorage.getItem(key) === sem) { markAccount(); return; }
+  // Nowe urządzenie bez znacznika: jeśli jest choć jeden folder semestru, konto zostało już
+  // przygotowane wcześniej — nie odtwarzamy folderów, które ktoś celowo usunął.
+  const semNames = new Set(SEMESTER_FOLDERS.names.map(normName));
+  if (folders.some((f) => f.parent_id && semNames.has(normName(f.name)))) { markLocal(); markAccount(); return; }
   for (const cat of LIB_CATEGORIES) {
     const root = folders.find((f) => (f.parent_id || null) === null && normName(f.name) === normName(cat.folderName));
     if (!root) return;
@@ -418,7 +460,7 @@ async function ensureSemesterFolders(folders) {
       .map((n) => DB.createFolder(n, root.id).catch(() => null)));
     made.forEach((f) => f && folders.push(f));
   }
-  try { localStorage.setItem(key, SEMESTER_FOLDERS.key); } catch (_) {}
+  markLocal(); markAccount();
 }
 
 function setAuthBusy(busy) {
@@ -3328,6 +3370,10 @@ const SUBJECTS = {
 };
 const SUBJ_PARENT = { neuro: "psych", percep: "psych" };
 function showSubject(id) {
+  if (id && id !== "psych" && !coursesReady) {
+    loadCourses().then(() => showSubject(id), () => showToast("Nie udało się wczytać kursu — sprawdź internet i spróbuj ponownie.", "err"));
+    return;
+  }
   curSubject = id;
   scheduleSync();
   $("#subj-home").classList.toggle("hidden", !!id);
@@ -3337,7 +3383,7 @@ function showSubject(id) {
   $("#tab-percep").classList.toggle("hidden", id !== "percep");
   $("#tab-stats").classList.toggle("hidden", id !== "stats");
   $("#subj-title").textContent = id ? SUBJECTS[id] : "";
-  $("#btn-subj-back").textContent = SUBJ_PARENT[id] ? "← " + SUBJECTS[SUBJ_PARENT[id]] : "← Przedmioty";
+  $("#btn-subj-back").textContent = SUBJ_PARENT[id] ? "← " + SUBJECTS[SUBJ_PARENT[id]] : "← Kursy";
   if (id === "neuro") showNeuroView(neuroView);
   else if (id === "percep") showPercepView(percepView);
   else if (id === "stats") showStatsView(statsView);
@@ -3440,7 +3486,6 @@ const STATS_LEVEL_KEY = "jl_stats_level";
 let statsView = "lab";
 let statsLevel = 2;
 try { statsLevel = Number(localStorage.getItem(STATS_LEVEL_KEY)) || 2; } catch (_) { /* tryb prywatny */ }
-setStatsLevel(statsLevel);
 function showStatsView(view) {
   statsView = view;
   $$(".stats-view").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
@@ -4055,6 +4100,7 @@ async function editMaterial(id, opts = {}) {
     $("#ed-content").value = "";
     populateFolderSelect(state.my.category, curFolderId());
   }
+  edOpenMode();
   showScreen("screen-editor");
 }
 
@@ -4066,7 +4112,7 @@ async function saveMaterial() {
   const folderId = isPublic ? null : $("#ed-folder").value || null;
   const cat = state.editing && !isPublic ? categoryByKey(state.editing.categoryKey) : null;
   if (!title) return setEdStatus("Podaj tytuł.", "err");
-  if (!content.trim()) return setEdStatus("Treść jest pusta.", "err");
+  if (!content.trim()) return setEdStatus(edMode === "form" ? "Dodaj przynajmniej jedną pozycję." : "Treść jest pusta.", "err");
   // Blob liczy prawdziwe bajty UTF-8 (content.length liczy znaki UTF-16 — polskie
   // znaki i emoji zajmują więcej bajtów niż znaków).
   if (new Blob([content]).size > MAX_CONTENT_BYTES) return setEdStatus("Treść jest za duża (limit 5 MB).", "err");
@@ -4077,8 +4123,9 @@ async function saveMaterial() {
   if (cat && type !== cat.type) {
     return setEdStatus(`Jesteś w sekcji „${cat.name}", więc materiał musi mieć zgodny typ.`, "err");
   }
+  if (edMode === "form") { const bad = edFormProblem(type); if (bad) return setEdStatus(bad, "err"); }
   const items = type === "test" ? JLP.parseTestText(content) : JLP.parseFlashcardText(content);
-  if (!items.length) return setEdStatus("Nie udało się odczytać żadnej pozycji z treści.", "err");
+  if (!items.length) return setEdStatus(edMode === "form" ? (type === "test" ? "Dodaj przynajmniej jedno pytanie." : "Dodaj przynajmniej jedną fiszkę.") : "Nie udało się odczytać żadnej pozycji z treści.", "err");
 
   setEdStatus("Zapisuję…");
   $("#btn-ed-save").disabled = true; // ochrona przed podwójnym kliknięciem = duplikatem materiału
@@ -4114,8 +4161,8 @@ $("#btn-ed-cancel").addEventListener("click", async () => {
   editorDirty = false;
   showScreen("screen-library");
 });
-$("#btn-ed-sample-test").addEventListener("click", () => { $("#ed-content").value = SAMPLE_TEST; $("#ed-type").value = "test"; markEditorDirty(); });
-$("#btn-ed-sample-cards").addEventListener("click", () => { $("#ed-content").value = SAMPLE_CARDS; $("#ed-type").value = "flashcards"; markEditorDirty(); });
+$("#btn-ed-sample-test").addEventListener("click", () => { $("#ed-content").value = SAMPLE_TEST; $("#ed-type").value = "test"; markEditorDirty(); edTextChanged(); });
+$("#btn-ed-sample-cards").addEventListener("click", () => { $("#ed-content").value = SAMPLE_CARDS; $("#ed-type").value = "flashcards"; markEditorDirty(); edTextChanged(); });
 $("#ed-file").addEventListener("change", (e) => {
   const input = e.target;
   const f = input.files && input.files[0];
@@ -4127,6 +4174,7 @@ $("#ed-file").addEventListener("change", (e) => {
     $("#ed-content").value = String(r.result);
     if (!$("#ed-title").value.trim()) $("#ed-title").value = f.name.replace(/\.[^.]+$/, "");
     markEditorDirty();
+    edTextChanged();
     setEdStatus("Wczytano plik „" + f.name + "”.", "ok");
   };
   r.onerror = () => setEdStatus("Nie udało się odczytać pliku. Sprawdź, czy to plik tekstowy.", "err");
@@ -4195,7 +4243,7 @@ async function renderContinueCard() {
   draw(null);
   if (last.mode === "przeglad") return;
   try {
-    const rows = await DB.listProgress(last.id, last.mode === "tflash" ? "flash" : last.mode);
+    const rows = await listProgressMerged(last.id, last.mode === "tflash" ? "flash" : last.mode);
     const cur = readLastSession();
     if (!cur || cur.id !== last.id || cur.mode !== last.mode) return;
     draw(new Set((rows || []).filter((r) => r.passed).map((r) => r.card_key)).size);
@@ -4250,7 +4298,7 @@ async function loadModeProgress(mode) {
   line.textContent = "Ładuję postęp…";
   try {
     await flushProgress(); // najpierw domknij zaległe zapisy, żeby licznik był aktualny
-    const rows = await DB.listProgress(state.material.id, mode);
+    const rows = await listProgressMerged(state.material.id, mode);
     if (state.ready.mode !== mode) return; // zmieniono tryb w międzyczasie
     const passed = new Set((rows || []).filter((r) => r.passed).map((r) => r.card_key));
     state.ready.passed = passed;
@@ -4376,6 +4424,27 @@ function flushProgress({ keepalive = false } = {}) {
       console.warn("Zapis postępu odłożony:", e && e.message);
     });
 }
+
+/** Postęp z bazy + jeszcze niewysłane oceny z bufora (offline baza oddaje starą kopię z urządzenia). */
+async function listProgressMerged(materialId, mode) {
+  const rows = (await DB.listProgress(materialId, mode)) || [];
+  const byKey = new Map(rows.map((r) => [r.card_key, r]));
+  for (const r of progressBuffer.values()) {
+    if (r.material_id === materialId && r.mode === mode) byKey.set(r.card_key, { ...(byKey.get(r.card_key) || {}), ...r });
+  }
+  return Array.from(byKey.values());
+}
+
+// Plakietka „Offline”: dane idą z pamięci urządzenia (supabase.js zgłasza zmianę zdarzeniem).
+window.addEventListener("jl-offline", (e) => {
+  $("#offline-pill").classList.toggle("hidden", !e.detail);
+  if (!e.detail) flushProgress();
+});
+$("#offline-pill").addEventListener("click", () =>
+  showToast("Brak internetu. Działają materiały, które były już otwarte na tym urządzeniu; postęp zapisze się po powrocie sieci.", "info"));
+
+// Powrót sieci: dosyłamy postęp z nauki offline.
+window.addEventListener("online", () => { if (DB.getUser()) flushProgress(); });
 
 // Ostatnia szansa na zapis, gdy użytkownik zamyka/chowa kartę.
 window.addEventListener("pagehide", () => flushProgress({ keepalive: true }));
@@ -5065,6 +5134,202 @@ function fmtDate(s) {
   try { return new Date(s).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" }); }
   catch (_) { return ""; }
 }
+
+// ── Edytor: formularz (pole na pytanie, odpowiedzi, fiszkę) ─────────────────
+// Formularz to nakładka na zwykły tekst: każda zmiana w polach od razu przepisuje #ed-content
+// do formatu Q:/A:…/CORRECT: albo przód;tył, więc zapis, pliki i aplikacja na telefon działają bez zmian.
+const ED_MODE_KEY = "jl_ed_mode";
+let edMode = "form";
+let edItems = []; // test: { q, a:[4], c:Set, ex } · fiszki: { f, b, tags, note }
+let edType = "flashcards";
+
+const edOneLine = (v) => String(v || "").replace(/\s*\r?\n\s*/g, " ").trim();
+const edCardField = (v) => edOneLine(v).replace(/;/g, ","); // średnik rozdziela pola fiszki
+
+/** Typ dla formularza: wybrany w polu „Typ”, a przy „Wykryj” — z treści (pusty = fiszki). */
+function edCurrentType() {
+  const v = $("#ed-type").value;
+  if (v === "test" || v === "flashcards") return v;
+  const t = $("#ed-content").value.trim() ? JLP.detectMaterialType($("#ed-content").value) : null;
+  return t === "test" ? "test" : "flashcards";
+}
+
+/** Tekst → pozycje formularza; null, gdy część treści nie pasuje do formatu (zostaje tryb tekstu). */
+function edParse(text, type) {
+  const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (type === "test") {
+    const qs = JLP.parseTestText(text);
+    // Każde pytanie zajmuje 6 linii (+1 z wyjaśnieniem) — inne linie zginęłyby przy edycji w formularzu.
+    if (qs.length !== lines.filter((l) => /^q:/i.test(l)).length) return null;
+    if (lines.length !== qs.reduce((n, q) => n + (q.explanation != null ? 7 : 6), 0)) return null;
+    return qs.map((q) => ({ q: q.question, a: q.answers.map((x) => x || ""), c: new Set(q.correctIndices), ex: q.explanation || "" }));
+  }
+  const cards = JLP.parseFlashcardText(text);
+  if (cards.length !== lines.length) return null;
+  return cards.map((c) => ({ f: c.front, b: c.back, tags: c.tags || "", note: c.explanation || "" }));
+}
+
+const edBlank = (type) => (type === "test" ? { q: "", a: ["", "", "", ""], c: new Set(), ex: "" } : { f: "", b: "", tags: "", note: "" });
+const edIsEmpty = (it) => (it.q !== undefined ? !it.q.trim() && it.a.every((x) => !x.trim()) && !it.ex.trim() : !it.f.trim() && !it.b.trim() && !it.note.trim());
+
+/** Pozycje formularza → tekst w #ed-content (puste pozycje pomijane). */
+function edSerialize() {
+  const items = edItems.filter((it) => !edIsEmpty(it));
+  const text = edType === "test"
+    ? items.map((it) => {
+      const letters = [...it.c].sort().map((i) => "ABCD"[i]).join(", ") || "A";
+      return [`Q: ${edOneLine(it.q)}`, ...it.a.map((x, i) => `${"ABCD"[i]}: ${edOneLine(x)}`), `CORRECT: ${letters}`]
+        .concat(it.ex.trim() ? [`EXPLAIN: ${edOneLine(it.ex)}`] : []).join("\n");
+    }).join("\n\n")
+    : items.map((it) => {
+      const parts = [edCardField(it.f), edCardField(it.b)];
+      if (it.tags || it.note.trim()) parts.push(edCardField(it.tags));
+      if (it.note.trim()) parts.push(edCardField(it.note));
+      return parts.join(";");
+    }).join("\n");
+  $("#ed-content").value = text;
+}
+
+/** Komunikat o pierwszej niekompletnej pozycji (przed zapisem z formularza) albo "". */
+function edFormProblem(type) {
+  let n = 0;
+  for (const it of edItems) {
+    if (edIsEmpty(it)) continue;
+    n++;
+    if (type === "test") {
+      if (!it.q.trim()) return `Pytanie ${n}: wpisz treść pytania.`;
+      const noAns = it.a.findIndex((x) => !x.trim());
+      if (noAns >= 0) return `Pytanie ${n}: wpisz odpowiedź ${"ABCD"[noAns]} (test ma zawsze cztery odpowiedzi).`;
+      if (!it.c.size) return `Pytanie ${n}: zaznacz poprawną odpowiedź (kwadracik przy literze).`;
+    } else if (!it.f.trim() || !it.b.trim()) return `Fiszka ${n}: uzupełnij przód i tył.`;
+  }
+  return "";
+}
+
+function edItemHtml(it, i) {
+  const del = `<button type="button" class="icon-btn edf-del" data-del="${i}" title="Usuń" aria-label="Usuń">${ico("trash")}</button>`;
+  if (edType === "test") {
+    return `<li class="edf-item" data-i="${i}"><div class="edf-head"><span class="edf-num">Pytanie ${i + 1}</span>${del}</div>` +
+      `<textarea class="text-input edf-q" data-k="q" rows="2" placeholder="Treść pytania">${escapeHtml(it.q)}</textarea>` +
+      it.a.map((x, j) => `<div class="edf-ans${it.c.has(j) ? " is-ok" : ""}"><label class="edf-check" title="Poprawna odpowiedź">` +
+        `<input type="checkbox" data-c="${j}"${it.c.has(j) ? " checked" : ""} aria-label="${"ABCD"[j]} jest poprawna" /><span>${"ABCD"[j]}</span></label>` +
+        `<input class="text-input" data-a="${j}" value="${escapeHtml(x)}" placeholder="Odpowiedź ${"ABCD"[j]}" /></div>`).join("") +
+      `<input class="text-input edf-ex" data-k="ex" value="${escapeHtml(it.ex)}" placeholder="Wyjaśnienie po odpowiedzi (opcjonalnie)" /></li>`;
+  }
+  return `<li class="edf-item edf-card" data-i="${i}"><div class="edf-head"><span class="edf-num">Fiszka ${i + 1}</span>${del}</div>` +
+    `<input class="text-input" data-k="f" value="${escapeHtml(it.f)}" placeholder="Przód — pojęcie, pytanie" />` +
+    `<textarea class="text-input" data-k="b" rows="2" placeholder="Tył — wyjaśnienie, odpowiedź">${escapeHtml(it.b)}</textarea>` +
+    `<input class="text-input edf-ex" data-k="note" value="${escapeHtml(it.note)}" placeholder="Notatka (opcjonalnie)" /></li>`;
+}
+
+function edRenderForm() {
+  const box = $("#ed-form");
+  if (!edItems.length || !edIsEmpty(edItems[edItems.length - 1])) edItems.push(edBlank(edType)); // zawsze jedno puste miejsce na końcu
+  const filled = edItems.filter((it) => !edIsEmpty(it)).length;
+  const word = edType === "test" ? plural(filled, "pytanie", "pytania", "pytań") : plural(filled, "fiszka", "fiszki", "fiszek");
+  box.innerHTML = `<p class="edf-hint">${edType === "test"
+    ? "Wpisz pytanie i odpowiedzi, zaznacz kwadracikiem poprawną (może być kilka). Puste pozycje są pomijane."
+    : "Przód to pojęcie albo pytanie, tył — odpowiedź. Puste pozycje są pomijane."}</p>` +
+    `<ol class="edf-list">${edItems.map(edItemHtml).join("")}</ol>` +
+    `<div class="edf-foot"><button type="button" class="btn btn-secondary btn-sm" data-add>${ico("plus")}${edType === "test" ? "Dodaj pytanie" : "Dodaj fiszkę"}</button>` +
+    `<span class="edf-count">${filled} ${word}</span></div>`;
+}
+
+function edUpdateCount() {
+  const filled = edItems.filter((it) => !edIsEmpty(it)).length;
+  const c = $("#ed-form .edf-count");
+  if (c) c.textContent = filled + " " + (edType === "test" ? plural(filled, "pytanie", "pytania", "pytań") : plural(filled, "fiszka", "fiszki", "fiszek"));
+}
+
+/** Przełącza tryb; z tekstu do formularza tylko, gdy cała treść pasuje do formatu. */
+function edSetMode(mode, { quiet = false } = {}) {
+  if (mode === "form") {
+    const type = edCurrentType();
+    const items = edParse($("#ed-content").value, type);
+    if (!items) {
+      if (!quiet) setEdStatus("Część treści nie pasuje do formatu, więc zostaje edycja tekstu. Popraw ją i kliknij „Formularz” jeszcze raz.", "err");
+      mode = "text";
+    } else {
+      edType = type; edItems = items;
+      edRenderForm();
+      if (!quiet) setEdStatus("");
+    }
+  }
+  edMode = mode;
+  $$(".ed-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
+  $("#ed-form").classList.toggle("hidden", mode !== "form");
+  $("#ed-content").classList.toggle("hidden", mode === "form");
+  $$("#btn-ed-sample-test, #btn-ed-sample-cards").forEach((b) => b.classList.toggle("hidden", mode === "form"));
+}
+
+/** Przy otwarciu edytora: ostatnio wybrany tryb (domyślnie formularz). */
+function edOpenMode() {
+  let pref = "form";
+  try { pref = localStorage.getItem(ED_MODE_KEY) || "form"; } catch (_) {}
+  edItems = [];
+  edSetMode(pref, { quiet: true });
+}
+
+/** Treść podmieniona z zewnątrz (przykład, plik) — formularz czyta ją od nowa. */
+function edTextChanged() { if (edMode === "form") edSetMode("form"); }
+
+$$(".ed-mode").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.mode === edMode) return;
+  edSetMode(b.dataset.mode);
+  if (edMode === b.dataset.mode) { try { localStorage.setItem(ED_MODE_KEY, edMode); } catch (_) {} }
+}));
+
+// Zmiana typu w formularzu: pytania → fiszki (poprawne odpowiedzi na tył) albo fiszki → pytania.
+$("#ed-type").addEventListener("change", () => {
+  if (edMode !== "form") return;
+  const type = edCurrentType();
+  if (type === edType) return;
+  const filled = edItems.filter((it) => !edIsEmpty(it));
+  edItems = type === "flashcards"
+    ? filled.map((it) => ({ f: it.q, b: [...it.c].sort().map((j) => it.a[j]).filter(Boolean).join(", "), tags: "", note: it.ex }))
+    : filled.map((it) => ({ q: it.f, a: [it.b, "", "", ""], c: new Set([0]), ex: it.note }));
+  edType = type;
+  edSerialize();
+  edRenderForm();
+});
+
+$("#ed-form").addEventListener("input", (e) => {
+  const el = e.target, li = el.closest(".edf-item");
+  if (!li) return;
+  const it = edItems[Number(li.dataset.i)];
+  if (!it) return;
+  if (el.dataset.k) it[el.dataset.k] = el.value;
+  else if (el.dataset.a !== undefined) it.a[Number(el.dataset.a)] = el.value;
+  else if (el.dataset.c !== undefined) {
+    const j = Number(el.dataset.c);
+    if (el.checked) it.c.add(j); else it.c.delete(j);
+    el.closest(".edf-ans").classList.toggle("is-ok", el.checked);
+  }
+  markEditorDirty();
+  edSerialize();
+  // Pisanie w ostatniej (pustej) pozycji dokłada pod nią kolejną — bez szukania przycisku.
+  const last = Number(li.dataset.i) === edItems.length - 1;
+  if (last && !edIsEmpty(it)) {
+    edItems.push(edBlank(edType));
+    $("#ed-form .edf-list").insertAdjacentHTML("beforeend", edItemHtml(edItems[edItems.length - 1], edItems.length - 1));
+  }
+  edUpdateCount();
+});
+
+$("#ed-form").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    edItems.splice(Number(del.dataset.del), 1);
+    markEditorDirty(); edSerialize(); edRenderForm();
+    return;
+  }
+  if (e.target.closest("[data-add]")) {
+    // Ostatnia pozycja jest zawsze pusta — przewijamy do niej zamiast dokładać kolejną pustą.
+    const items = $$("#ed-form .edf-item");
+    const li = items[items.length - 1];
+    if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); const f = li.querySelector("textarea, input.text-input"); if (f) f.focus({ preventScroll: true }); }
+  }
+});
 
 const SAMPLE_TEST = `Q: Który obszar mózgu odpowiada za pamięć długotrwałą?
 A: Móżdżek

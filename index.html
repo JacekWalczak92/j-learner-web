@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="assets/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/styles.css?v=49" />
+  <link rel="stylesheet" href="assets/styles.css?v=50" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -52,6 +52,7 @@
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></symbol>
     <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12l2 2 4-4"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M7 18h10.5a3.5 3.5 0 0 0 1-6.86A6 6 0 0 0 8.2 8.5"/><path d="M5.6 10.1A4 4 0 0 0 7 18"/><path d="M3 3l18 18"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
     <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h0a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h0a3 3 0 0 1-3-3"/></symbol>
@@ -78,6 +79,7 @@
       </div>
     </div>
     <div id="user-box" class="user-box hidden">
+      <button id="offline-pill" class="offline-pill hidden" type="button" title="Brak internetu — działają materiały otwarte wcześniej na tym urządzeniu"><svg class="ico" aria-hidden="true"><use href="#i-offline"/></svg>Offline</button>
       <button id="btn-account" class="account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu" title="Konto i linki"><span id="account-initial">?</span></button>
       <div id="account-menu" class="account-menu hidden" role="menu">
         <div class="am-head"><span class="am-label">Zalogowano jako</span><span id="user-email" class="user-email"></span></div>
@@ -534,10 +536,17 @@
         <datalist id="ed-subject-list"></datalist>
       </label>
       <p id="ed-public-note" class="modal-sub hidden">Materiał trafi do „Od autora” — zobaczą go wszyscy użytkownicy (nie pojawi się w „Moich materiałach”).</p>
-      <label class="field"><span>Treść</span>
-        <textarea id="ed-content" class="paste-area" spellcheck="false"
+      <div class="field ed-content-field">
+        <div class="ed-mode-row"><span>Treść</span>
+          <div class="nb-modes ed-modes" role="tablist" aria-label="Sposób edycji">
+            <button class="nb-mode ed-mode is-active" role="tab" type="button" data-mode="form"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg>Formularz</button>
+            <button class="nb-mode ed-mode" role="tab" type="button" data-mode="text"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>Tekst</button>
+          </div>
+        </div>
+        <div id="ed-form" class="ed-form hidden"></div>
+        <textarea id="ed-content" class="paste-area" spellcheck="false" aria-label="Treść"
           placeholder="Test: Q:/A:/B:/C:/D:/CORRECT:  •  Fiszki: przód;tył"></textarea>
-      </label>
+      </div>
       <div class="panel-actions">
         <button id="btn-ed-sample-test" class="btn btn-link" type="button">Przykład: test</button>
         <button id="btn-ed-sample-cards" class="btn btn-link" type="button">Przykład: fiszki</button>
@@ -710,6 +719,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/app.js?v=49"></script>
+  <script type="module" src="assets/app.js?v=50"></script>
 </body>
 </html>
