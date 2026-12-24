@@ -8,10 +8,10 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=50";
-import { JLDB as DB } from "./supabase.js?v=50";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=50";
-import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=50";
+import { JLParsers as JLP } from "./parsers.js?v=51";
+import { JLDB as DB } from "./supabase.js?v=51";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=51";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=51";
 
 // ── Kursy (Neuro EN, Statystyka, Sensation & perception) ładowane dopiero przy wejściu ──
 // To ~400 KB kodu, którego większość osób (same fiszki i testy) nie używa — start jest lżejszy.
@@ -25,8 +25,8 @@ let _courses = null, coursesReady = false;
 function loadCourses() {
   if (!_courses) {
     _courses = Promise.all([
-      import("./neuro.js?v=50"), import("./stats.js?v=50"), import("./stats-lab.js?v=50"),
-      import("./stats-sense.js?v=50"), import("./percep.js?v=50"),
+      import("./neuro.js?v=51"), import("./stats.js?v=51"), import("./stats-lab.js?v=51"),
+      import("./stats-sense.js?v=51"), import("./percep.js?v=51"),
     ]).then(([n, s, l, se, p]) => {
       ({ NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } = n);
       ({ STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } = s);
@@ -40,7 +40,7 @@ function loadCourses() {
   }
   return _courses;
 }
-const APP_VERSION = "50";
+const APP_VERSION = "51";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -532,6 +532,13 @@ $("#btn-account").addEventListener("click", (e) => {
 document.addEventListener("click", (e) => { if (!e.target.closest("#user-box")) closeAccountMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAccountMenu(); });
 $("#auth-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") doSignIn(); });
+$("#btn-pass-show").addEventListener("click", (e) => {
+  const inp = $("#auth-pass"), show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  e.currentTarget.setAttribute("aria-pressed", String(show));
+  e.currentTarget.setAttribute("aria-label", show ? "Ukryj hasło" : "Pokaż hasło");
+  e.currentTarget.innerHTML = ico(show ? "eye-off" : "eye");
+});
 
 // ── TERMINY (menu konta → okno; wspólna tabela shared_terms, zapasowo stara lista z sesja.js) ──
 const SES_RANGE = (a, b) => sesDate(a, { weekday: false, year: false }) + "–" + sesDate(b, { weekday: false });
@@ -1059,7 +1066,33 @@ document.querySelectorAll("#tab-start [data-go]").forEach((b) => b.addEventListe
 }));
 
 // ── START: co dziś (zajęcia, kontynuacja, termin, nowości) i drogowskazy ─────
+/** Start dla powracających: „Ostatnio uczone” (bez materiału z karty „Kontynuuj”), opisy kafelków chowamy. */
+function renderRecent() {
+  const box = $("#start-recent");
+  const last = readLastSession();
+  const items = readRecent().filter((x) => !last || x.id !== last.id).slice(0, 3);
+  $("#tab-start").classList.toggle("is-returning", !!(last || items.length));
+  if (!items.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="start-sec"><span class="start-label">Ostatnio uczone</span></div>`;
+  const ul = document.createElement("ul");
+  ul.className = "lib-list recent-list";
+  items.forEach((r) => {
+    const ps = progSummary(r.id);
+    const li = document.createElement("li");
+    li.appendChild(libCard({
+      kind: r.type === "test" ? "file" : "cards", icon: ico(r.type === "test" ? "test" : "cards"), name: r.title,
+      sub: [r.modeLabel, progLabel(ps)].filter(Boolean).join(" · "),
+      progress: ps ? ps.passed / ps.total : null,
+      onOpen: () => openMaterial(r.id, r.mode),
+      play: () => quickStart(r.id),
+    }));
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+}
+
 function renderStart() {
+  renderRecent();
   const nick = termNick();
   $("#start-hello").textContent = nick ? "Cześć, " + nick + "!" : "Cześć!";
   const box = $("#start-plan");
@@ -1120,6 +1153,7 @@ async function loadMy() {
       DB.listMyMaterials(parent).then((r) => r || []),
       isCategoryRoot ? DB.listMyMaterials(null).then((r) => r || []) : Promise.resolve([]),
       ensurePub(),
+      DB.listMyMaterialRefs().then((r) => { state.my.refs = r || []; }).catch(() => {}),
     ]);
     if (seq !== _loadMySeq) return;
     const materials = directMaterials.concat(legacyRootMaterials).filter((m) => m.type === cat.type);
@@ -1193,6 +1227,26 @@ function sortMaterials(materials, sortMode) {
   return arr;
 }
 
+/** Ile materiałów jest w folderze (z podfolderami) + ile od autora z przedmiotu o tej nazwie. */
+function folderCounts(f) {
+  const refs = state.my.refs;
+  if (!refs) return { total: -1, label: "Folder" };
+  const tree = new Set([f.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    state.my.folders.forEach((x) => { if (x.parent_id && tree.has(x.parent_id) && !tree.has(x.id)) { tree.add(x.id); grew = true; } });
+  }
+  const own = refs.filter((r) => r.folder_id && tree.has(r.folder_id)).length;
+  const cat = categoryByKey(state.my.category);
+  const root = getCategoryFolder(state.my.category);
+  const pub = state.my.src !== "mine" && cat && root && f.parent_id === root.id
+    ? (state.pub.items || []).filter((m) => m.type === cat.type && normName(pubSubjectOf(m)) === normName(f.name)).length : 0;
+  const total = own + pub;
+  const label = total === 0 ? "Pusty folder"
+    : [own ? own + " " + plural(own, "materiał", "materiały", "materiałów") : "", pub ? pub + " od autora" : ""].filter(Boolean).join(" · ");
+  return { total, label };
+}
+
 function renderMy(allFolders, allMaterials) {
   renderMyCrumbs();
   renderMyChips();
@@ -1229,8 +1283,9 @@ function renderMy(allFolders, allMaterials) {
 
   folders.forEach((f) => {
     const li = document.createElement("li");
+    const cnt = folderCounts(f);
     const row = libCard({
-      kind: "folder", icon: ico("folder"), name: f.name, sub: "Folder",
+      kind: "folder", icon: ico("folder"), name: f.name, sub: cnt.label, dim: cnt.total === 0,
       onOpen: () => { state.my.stack.push({ id: f.id, name: f.name, categoryKey: state.my.category }); loadMy(); },
       actions: [
         { glyph: ico("phone"), label: "Wyślij folder na telefon", onClick: (e) => sendFolderToPhone(f, e.currentTarget) },
@@ -1248,9 +1303,12 @@ function renderMy(allFolders, allMaterials) {
 
   materials.forEach((m) => {
     const li = document.createElement("li");
-    const sub = (m.type === "test" ? "Test ABCD" : "Fiszki") + " · " + fmtDate(m.updated_at);
+    const ps = progSummary(m.id);
+    const sub = (m.type === "test" ? "Test ABCD" : "Fiszki") + " · " + (ps ? progLabel(ps) : fmtDate(m.updated_at));
     const row = libCard({
       kind: m.type === "test" ? "file" : "cards", icon: ico(m.type === "test" ? "test" : "cards"), name: m.title, sub,
+      progress: ps ? ps.passed / ps.total : null,
+      play: () => quickStart(m.id),
       onOpen: () => openMaterial(m.id),
       actions: [
         { glyph: ico("phone"), label: "Na telefon", onClick: (e) => sendMaterialsToPhone([m.id], `„${m.title}"`, e.currentTarget) },
@@ -1375,11 +1433,14 @@ function renderMyChips() {
 function pubRow(m, inMine = false) {
   const li = document.createElement("li");
   const sj = pubSubjectOf(m);
+  const ps = progSummary(m.id);
   const sub = (inMine ? "od autora · " : (m.type === "test" ? "Test ABCD · " : "Fiszki · ")) +
-    (sj && !(inMine ? currentSubject() : state.pub.folder) ? sj + " · " : "") + fmtDate(m.updated_at);
+    (sj && !(inMine ? currentSubject() : state.pub.folder) ? sj + " · " : "") + (ps ? progLabel(ps) : fmtDate(m.updated_at));
   const reload = () => { _pubAt = 0; if (inMine) loadMy(); else loadPublic(); };
   const row = libCard({
     kind: "pub " + (m.type === "test" ? "file" : "cards"), icon: ico(m.type === "test" ? "test" : "cards"), name: m.title, sub,
+    progress: ps ? ps.passed / ps.total : null,
+    play: () => quickStart(m.id),
     onOpen: () => openMaterial(m.id),
     actions: [
       { glyph: ico("download"), label: "Dodaj do moich", onClick: () => openCopyPicker(m, () => { if (inMine) loadMy(); }) },
@@ -2513,9 +2574,23 @@ function libCard(o) {
   btn.innerHTML =
     `<span class="lib-ico ${kind}">${icon}</span>` +
     `<span class="lib-row-main"><span class="lib-name">${escapeHtml(name)}</span>` +
-    (sub ? `<span class="lib-sub">${escapeHtml(sub)}</span>` : "") + `</span>`;
+    (sub ? `<span class="lib-sub">${escapeHtml(sub)}</span>` : "") +
+    (o.progress != null ? `<span class="lib-prog${o.progress >= 1 ? " is-done" : ""}"><span></span></span>` : "") + `</span>`;
+  if (o.progress != null) btn.querySelector(".lib-prog span").style.setProperty("width", Math.round(Math.min(1, o.progress) * 100) + "%");
+  if (o.dim) wrap.classList.add("is-dim");
   if (onOpen) btn.addEventListener("click", onOpen);
   head.appendChild(btn);
+  if (o.play) {
+    // ▶ = nauka od razu w ostatnim trybie (ekran wyboru trybu zostaje pod stuknięciem w tytuł).
+    const pb = document.createElement("button");
+    pb.type = "button";
+    pb.className = "lib-play";
+    pb.title = "Ucz się od razu";
+    pb.setAttribute("aria-label", "Ucz się od razu: " + name);
+    pb.innerHTML = ico("play");
+    pb.addEventListener("click", (e) => { e.stopPropagation(); o.play(); });
+    head.appendChild(pb);
+  }
 
   let panel = null;
   if (actions.length) {
@@ -4188,14 +4263,32 @@ async function openMaterial(id, mode = null) {
   setLibStatus("Otwieram…");
   try {
     const m = await DB.getMaterial(id);
-    if (!m) { forgetLastSession(id); return setLibStatus("Nie znaleziono materiału.", "err"); }
+    if (!m) { forgetRecent(id); forgetLastSession(id); setLibStatus("Nie znaleziono materiału.", "err"); return false; }
     const items = m.type === "test" ? JLP.parseTestText(m.content) : JLP.parseFlashcardText(m.content);
-    if (!items.length) return setLibStatus("Materiał jest pusty lub w złym formacie.", "err");
+    if (!items.length) { setLibStatus("Materiał jest pusty lub w złym formacie.", "err"); return false; }
     state.material = { id: m.id, type: m.type, name: m.title, items };
     setLibStatus("");
     renderReady(mode);
     showScreen("screen-ready");
+    return true;
   } catch (e) { setLibStatus(e.message, "err"); }
+  return false;
+}
+
+/** ▶ na liście: nauka od razu, w trybie użytym ostatnio dla tego materiału (bez wyboru trybu). */
+async function quickStart(id) {
+  const r = readRecent().find((x) => x.id === id);
+  if (!(await openMaterial(id, r ? r.mode : null))) return;
+  await waitReadyProgress();
+  $("#btn-start").click();
+}
+/** Czeka, aż ekran startu policzy postęp (żeby pominąć już zaliczone). */
+function waitReadyProgress() {
+  return new Promise((res) => {
+    const t0 = Date.now();
+    const tick = () => ($("#ready-progress").textContent === "Ładuję postęp…" && Date.now() - t0 < 6000 ? setTimeout(tick, 60) : res());
+    tick();
+  });
 }
 
 function lastSessionKey() { return "jl_last_session:" + (DB.getUserId() || ""); }
@@ -4207,9 +4300,17 @@ function rememberLastSession(mode) {
   if (!mat || !mat.id) return; // talie Neuro EN (bez id) pomijamy
   const all = mat.type === "test" ? TEST_MODES : FLASH_MODES;
   const m = all.find((x) => x.key === mode);
+  const entry = { id: mat.id, title: mat.name, type: mat.type, mode, modeLabel: m ? m.label : "", total: mat.items.length, at: Date.now() };
   try {
-    localStorage.setItem(lastSessionKey(), JSON.stringify({ id: mat.id, title: mat.name, type: mat.type, mode, modeLabel: m ? m.label : "", total: mat.items.length, at: Date.now() }));
+    localStorage.setItem(lastSessionKey(), JSON.stringify(entry));
+    localStorage.setItem(recentKey(), JSON.stringify([entry, ...readRecent().filter((x) => x.id !== mat.id)].slice(0, 8)));
   } catch (_) { /* tryb prywatny */ }
+}
+// „Ostatnio uczone” na Starcie: kilka ostatnich materiałów (ten sam kształt co ostatnia sesja).
+function recentKey() { return "jl_recent:" + (DB.getUserId() || ""); }
+function readRecent() { try { return JSON.parse(localStorage.getItem(recentKey()) || "[]") || []; } catch (_) { return []; } }
+function forgetRecent(id) {
+  try { localStorage.setItem(recentKey(), JSON.stringify(readRecent().filter((x) => x.id !== id))); } catch (_) {}
 }
 function forgetLastSession(id) {
   const last = readLastSession();
@@ -4298,11 +4399,13 @@ async function loadModeProgress(mode) {
   line.textContent = "Ładuję postęp…";
   try {
     await flushProgress(); // najpierw domknij zaległe zapisy, żeby licznik był aktualny
-    const rows = await listProgressMerged(state.material.id, mode);
+    // Tryb „Fiszki” w teście zapisuje postęp jako "flash" — wcześniej czytaliśmy "tflash" i licznik zawsze był 0.
+    const rows = await listProgressMerged(state.material.id, progMode(mode));
     if (state.ready.mode !== mode) return; // zmieniono tryb w międzyczasie
     const passed = new Set((rows || []).filter((r) => r.passed).map((r) => r.card_key));
     state.ready.passed = passed;
     const total = state.material.items.length;
+    saveProgSummary(state.material.id, progMode(mode), passed.size, total);
     line.textContent = `Postęp w tym trybie: ${passed.size} / ${total} zaliczone`;
     resetBtn.classList.toggle("hidden", passed.size === 0);
   } catch (e) {
@@ -4408,6 +4511,38 @@ function persistProgress(mode, rows) {
   persistBufferLocally();
   clearTimeout(progressFlushTimer);
   progressFlushTimer = setTimeout(() => flushProgress(), 1200);
+  // Licznik „x / y” na liście materiałów nadąża za nauką bez pytania bazy.
+  if (state.ready && progMode(state.ready.mode) === mode && state.ready.passed) {
+    rows.forEach((r) => { if (r.passed !== false) state.ready.passed.add(r.card_key); });
+    saveProgSummary(mid, mode, state.ready.passed.size, state.material.items.length);
+  }
+}
+
+/** Tryb ekranu startu → tryb zapisu postępu w bazie. */
+function progMode(mode) { return mode === "tflash" ? "flash" : mode; }
+
+// ── Podsumowanie postępu na liście (localStorage jl_prog:<uid> = { id: { t, p: { tryb: zaliczone } } }) ──
+// Liczone z tego, co widać przy nauce na tym urządzeniu; baza nie ma tanich sum, a lista nie zna treści materiału.
+function progStoreKey() { return "jl_prog:" + (DB.getUserId() || ""); }
+function readProgStore() { try { return JSON.parse(localStorage.getItem(progStoreKey()) || "{}"); } catch (_) { return {}; } }
+function saveProgSummary(mid, mode, passed, total) {
+  if (!mid || !mode || mode === "przeglad") return;
+  const all = readProgStore();
+  const e = all[mid] || { t: total, p: {} };
+  e.t = total; e.p[mode] = passed;
+  all[mid] = e;
+  try { localStorage.setItem(progStoreKey(), JSON.stringify(all)); } catch (_) {}
+}
+/** Najlepszy postęp materiału ze wszystkich trybów: { passed, total } albo null. */
+function progSummary(mid) {
+  const e = readProgStore()[mid];
+  if (!e || !e.t) return null;
+  const passed = Math.max(0, ...Object.values(e.p || {}));
+  return { passed: Math.min(passed, e.t), total: e.t };
+}
+function progLabel(ps) {
+  if (!ps) return "";
+  return ps.passed >= ps.total ? "wszystko opanowane" : `${ps.passed}/${ps.total} opanowane`;
 }
 
 function flushProgress({ keepalive = false } = {}) {
@@ -4604,7 +4739,8 @@ function revealAnswerButtons(correctIndices, chosen) {
     b.classList.remove("selected");
     if (correct.has(idx)) {
       b.classList.add("correct");
-      if (!chosenSet.has(idx)) b.classList.add("missed");
+      // Przy jednej poprawnej to po prostu „poprawna”; „pominięta” tylko przy wielokrotnym wyborze.
+      if (!chosenSet.has(idx)) { b.classList.add("missed"); b.dataset.tag = correct.size > 1 ? "pominięta" : "poprawna"; }
     } else if (chosenSet.has(idx)) {
       b.classList.add("wrong");
     }
@@ -4813,8 +4949,19 @@ function classicAnswer(i) {
   c.locked = true;
   revealAnswerButtons(q.correctIndices, new Set([i]));
   renderExplanation("test-explain", q.explanation);
+  showClassicRating(q, new Set([i]));
+}
+/** Po dobrej odpowiedzi: Trudne / Łatwe. Po złej nie ma czego oceniać — jeden „Dalej”, pytanie wraca jako ABCD. */
+function showClassicRating(q, chosen) {
+  const correct = new Set(q.correctIndices);
+  const ok = chosen.size === correct.size && [...chosen].every((x) => correct.has(x));
+  state.classic.lastOk = ok;
   setClassicEasyHint(q);
+  $("#btn-rate-hard").classList.toggle("hidden", !ok);
+  $("#btn-rate-easy").classList.toggle("hidden", !ok);
+  $("#btn-rate-next").classList.toggle("hidden", ok);
   $("#test-rating").classList.remove("hidden");
+  if (!ok) $("#btn-rate-next").focus({ preventScroll: true });
 }
 function checkClassic() {
   const c = state.classic;
@@ -4826,8 +4973,7 @@ function checkClassic() {
   revealAnswerButtons(q.correctIndices, chosen);
   showCheckBtn(false);
   renderExplanation("test-explain", q.explanation);
-  setClassicEasyHint(q);
-  $("#test-rating").classList.remove("hidden");
+  showClassicRating(q, chosen);
 }
 function classicRate(easy) {
   const c = state.classic;
@@ -4895,6 +5041,7 @@ function finishClassic() {
 }
 $("#btn-rate-hard").addEventListener("click", () => classicRate(false));
 $("#btn-rate-easy").addEventListener("click", () => classicRate(true));
+$("#btn-rate-next").addEventListener("click", () => classicRate(false));
 $("#btn-text-show").addEventListener("click", classicTextShow);
 $("#btn-typing").addEventListener("click", (ev) => { toggleClassicTyping(); ev.currentTarget.blur(); });
 $("#btn-text-pass").addEventListener("click", () => classicTextGrade("pass"));
@@ -5104,6 +5251,8 @@ document.addEventListener("keydown", (e) => {
         if (idx < $$("#test-answers .answer").length) { e.preventDefault(); classicAnswer(idx); }
       } else if (e0 && e0.mode === "abcd" && e.key === "Enter" && !c.locked && isMultiQ(e0.item)) {
         e.preventDefault(); checkClassic();
+      } else if (e0 && e0.mode === "abcd" && e.key === "Enter" && c.locked && c.lastOk === false && document.activeElement !== $("#btn-rate-next")) {
+        e.preventDefault(); classicRate(false);
       } else if (e0 && e0.mode === "text" && e.key === "Enter" && $("#test-text-grade").classList.contains("hidden")) {
         e.preventDefault(); classicTextShow();
       }

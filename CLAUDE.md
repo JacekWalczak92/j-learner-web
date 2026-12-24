@@ -120,7 +120,7 @@ Fiszki — jedna na linię: `przód;tył[;tagi[;notatka]]`.
 ## Wydanie nowej wersji — WAŻNE
 
 Cache-busting przez `?v=N` + wersja cache service workera. Przy każdej zmianie
-frontendu podbij numer (obecnie **50**) we wszystkich miejscach naraz:
+frontendu podbij numer (obecnie **51**) we wszystkich miejscach naraz:
 
 1. `index.html` — `?v=N` przy `styles.css` i `assets/app.js`,
 2. `assets/app.js` — `?v=N` w importach `parsers.js`, `supabase.js`, `sesja.js` i `plan.js`, w dynamicznych importach w `loadCourses()` (`neuro.js`, `stats.js`, `stats-lab.js`, `stats-sense.js`, `percep.js`) oraz `APP_VERSION`; `stats-sense.js` — `?v=N` w imporcie `stats.js`,
@@ -152,6 +152,18 @@ wszędzie ten sam numer. Bez tego użytkownicy (zwłaszcza PWA) dostaną stary k
 - Foldery semestru: znacznik „utworzone” w `user_metadata.jl_sem_folders` (`DB.updateUserData`), wspólny dla urządzeń.
 - Edytor: tryb Formularz/Tekst (`edMode`, localStorage `jl_ed_mode`); formularz przepisuje `#ed-content` przy każdej
   zmianie (`edSerialize`), z tekstu do formularza tylko gdy cała treść pasuje do formatu (`edParse`).
+
+## Wygoda na liście i w quizie (v51)
+
+- Quiz klasyczny: po złej odpowiedzi tylko „Dalej” (`#btn-rate-next`, `showClassicRating`), pytanie wraca jako ABCD;
+  Trudne/Łatwe tylko po dobrej. Etykieta niezaznaczonej poprawnej odpowiedzi z `data-tag` („poprawna” / „pominięta” przy wielokrotnym).
+- Postęp na listach: localStorage `jl_prog:<uid>` = `{ id: { t, p: { tryb: zaliczone } } }` (`saveProgSummary` w `loadModeProgress`
+  i `persistProgress`, `progSummary`, `progLabel`) — liczone na tym urządzeniu. `progMode()` mapuje `tflash` → `flash`
+  (wcześniej tryb „Fiszki” w teście czytał zły tryb i nie pomijał zaliczonych).
+- `libCard({ progress, play, dim })`: pasek postępu, przycisk ▶ (`quickStart` = `openMaterial` + `#btn-start` w ostatnim trybie
+  z `jl_recent:<uid>`), wyszarzenie. Foldery: `folderCounts` (własne z `DB.listMyMaterialRefs` + od autora z przedmiotu).
+- Start: „Ostatnio uczone” (`renderRecent`, `#start-recent`, do 3 pozycji poza kartą „Kontynuuj”); `#tab-start.is-returning` chowa opisy kafelków.
+- Logowanie: przycisk „pokaż hasło” (`#btn-pass-show`).
 
 ## Historia przeglądarki (wstecz/dalej)
 
