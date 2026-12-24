@@ -14,7 +14,7 @@
 //  UWAGA przy wydaniu nowej wersji: podbij VERSION razem z ?v= w index.html.
 // ============================================================================
 
-const VERSION = "51";
+const VERSION = "52";
 const CACHE_NAME = "jl-shell-v" + VERSION;
 
 const SHELL = [
@@ -33,8 +33,12 @@ const SHELL = [
   "./assets/sesja.js?v=" + VERSION,
   "./assets/plan.js?v=" + VERSION,
   "./assets/config.js?v=" + VERSION,
-  "./assets/fonts/jakarta-latin.woff2",
-  "./assets/fonts/jakarta-latin-ext.woff2",
+  "./assets/fonts/nunito-latin.woff2",
+  "./assets/fonts/nunito-latin-ext.woff2",
+  "./assets/fonts/baloo2-latin.woff2",
+  "./assets/fonts/baloo2-latin-ext.woff2",
+  "./assets/icons/star.svg",
+  "./assets/icons/star-pink.svg",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",

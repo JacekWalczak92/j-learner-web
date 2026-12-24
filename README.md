@@ -68,8 +68,8 @@ statyczny (idealny pod GitHub Pages), a konta i dane trzyma **Supabase** (darmow
 - **Plan zajęć** (zakładka „Plan”): plan grupy 2 — zjazdy z dniami i godzinami, wykłady i ćwiczenia w innych kolorach, sala i prowadzący, odwołane przekreślone, karta „Trwa teraz / Następne zajęcia”, przy zajęciach terminy z „Terminów” (wspólnej listy); dane w `assets/plan.js`.
   „Dodaj do Kalendarza” subskrybuje `plan-gr2.ics` (iPhone: `webcal://`, inne: Kalendarz Google), więc zmiany planu same trafiają do kalendarza; „Plik .ics” pobiera jednorazowo
   i **Wyloguj**.
-- **Wygląd (v29)** — szata „Żywa”: kolorowe karty (foldery turkusowe, testy fioletowe, fiszki
-  bursztynowe), wypukłe przyciski, jeden zestaw ikon SVG, czcionka Plus Jakarta Sans dołączona
+- **Wygląd (v52)** — szata „Naklejki”: kolory z logo (niebieskie tło, w nauce żółte), karty
+  i przyciski z grubym konturem jak naklejki, jeden zestaw ikon SVG, czcionki Baloo 2 i Nunito dołączone
   do strony, motyw jasny i ciemny według ustawień systemu. Na telefonie zakładki są na dole
   ekranu, a „+” w rogu dodaje materiał albo folder. W czasie nauki (test, fiszki, Neuro EN,
   Statystyka) działa tryb skupienia: bez nagłówka, z ✕ i przyciskami przy dolnej krawędzi.

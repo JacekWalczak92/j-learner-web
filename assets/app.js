@@ -8,10 +8,10 @@ if (window.self !== window.top) {
   try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = "none"; }
 }
 
-import { JLParsers as JLP } from "./parsers.js?v=51";
-import { JLDB as DB } from "./supabase.js?v=51";
-import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=51";
-import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=51";
+import { JLParsers as JLP } from "./parsers.js?v=52";
+import { JLDB as DB } from "./supabase.js?v=52";
+import { SESJA, TERM_KINDS, termKindLabel, sesjaFallbackTerms, termsIcs, daysUntil, fmtDate as sesDate, dateParts, relDays } from "./sesja.js?v=52";
+import { PLAN, SEMESTER_FOLDERS, SUBJ, planClasses, planWeekends, warsawNow, classState, dayDiff } from "./plan.js?v=52";
 
 // ── Kursy (Neuro EN, Statystyka, Sensation & perception) ładowane dopiero przy wejściu ──
 // To ~400 KB kodu, którego większość osób (same fiszki i testy) nie używa — start jest lżejszy.
@@ -25,8 +25,8 @@ let _courses = null, coursesReady = false;
 function loadCourses() {
   if (!_courses) {
     _courses = Promise.all([
-      import("./neuro.js?v=51"), import("./stats.js?v=51"), import("./stats-lab.js?v=51"),
-      import("./stats-sense.js?v=51"), import("./percep.js?v=51"),
+      import("./neuro.js?v=52"), import("./stats.js?v=52"), import("./stats-lab.js?v=52"),
+      import("./stats-sense.js?v=52"), import("./percep.js?v=52"),
     ]).then(([n, s, l, se, p]) => {
       ({ NEURO_BOARDS, boardById, boardSvgMarkup, gradeAnswer, normalizeAnswer, plAnswers, neuroVocabDecks, FILL_SETS, parseFillSentence, gradeFillBlanks } = n);
       ({ STAT_TOPICS, STAT_EXAM_SIZE, STAT_LEVELS, setStatsLevel, examGens, genById, parseNum, numClose, fmt } = s);
@@ -40,7 +40,7 @@ function loadCourses() {
   }
   return _courses;
 }
-const APP_VERSION = "51";
+const APP_VERSION = "52";
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
 
 const $ = (s) => document.querySelector(s);
@@ -145,6 +145,9 @@ function showScreen(id) {
   // Tryb skupienia: w czasie nauki bez nagłówka, stopki i paska zakładek.
   document.body.classList.toggle("is-focus", FOCUS_SCREENS.has(id));
   document.body.dataset.screen = id;
+  // Pasek systemowy telefonu w kolorze strony (w jasnym motywie nauka jest żółta).
+  const tc = $("#theme-light");
+  if (tc) tc.content = FOCUS_SCREENS.has(id) ? "#ffd23f" : "#4a63e6";
   closeAccountMenu();
   window.scrollTo({ top: 0 });
   scheduleSync();
@@ -4323,21 +4326,23 @@ async function renderContinueCard() {
   const box = $("#continue-box");
   if (!box) return;
   const last = readLastSession();
-  if (!last) { box.innerHTML = ""; return; }
+  if (!last) { box.innerHTML = ""; $("#start-sub").textContent = "Co dziś robimy?"; return; }
   const draw = (passed) => {
     const pct = passed == null || !last.total ? null : Math.min(100, Math.round((passed / last.total) * 100));
     const left = passed == null ? null : Math.max(0, last.total - passed);
     const unit = last.type === "test" ? ["pytanie", "pytania", "pytań"] : ["fiszka", "fiszki", "fiszek"];
     const sub = last.modeLabel + (left == null ? "" : left === 0 ? " · wszystko zaliczone" : ` · zostało ${left} ${plural(left, ...unit)}`);
+    const done = left === 0;
     box.innerHTML =
       `<div class="continue-card"><button type="button" class="continue-main">` +
-      `<span class="continue-ring"><span>${pct == null ? ico(last.type === "test" ? "test" : "cards") : pct + "%"}</span></span>` +
-      `<span class="continue-text"><span class="continue-label">Kontynuuj naukę</span>` +
-      `<span class="continue-title">${escapeHtml(last.title)}</span><span class="continue-sub">${escapeHtml(sub)}</span></span>` +
-      `<span class="continue-go">${ico("chevron")}</span></button>` +
+      `<span class="continue-sub">${escapeHtml(sub)}</span><span class="continue-title">${escapeHtml(last.title)}</span>` +
+      (pct == null ? "" : `<span class="continue-row"><span class="continue-bar"><span></span></span><span class="continue-count">${Math.min(passed, last.total)}/${last.total}</span></span>`) +
+      `<span class="continue-go">${ico("play")}${done ? "Powtórz" : "Ucz się dalej"}</span></button>` +
       `<button type="button" class="continue-hide" aria-label="Ukryj" title="Ukryj">${ico("x")}</button></div>`;
-    // CSP zabrania atrybutu style w HTML — postęp pierścienia ustawiamy przez CSSOM.
-    box.querySelector(".continue-ring").style.setProperty("--p", (pct == null ? 0 : pct) + "%");
+    // CSP zabrania atrybutu style w HTML — szerokość paska ustawiamy przez CSSOM.
+    if (pct != null) box.querySelector(".continue-bar").style.setProperty("--p", pct + "%");
+    $("#start-sub").textContent = left ? `${plural(left, "Została", "Zostały", "Zostało")} ${left} ${plural(left, ...unit)} i masz to z głowy.`
+      : done ? "Ostatni materiał masz opanowany." : "Co dziś robimy?";
     box.querySelector(".continue-main").addEventListener("click", () => openMaterial(last.id, last.mode));
     box.querySelector(".continue-hide").addEventListener("click", () => forgetLastSession());
   };
@@ -4961,6 +4966,8 @@ function showClassicRating(q, chosen) {
   $("#btn-rate-easy").classList.toggle("hidden", !ok);
   $("#btn-rate-next").classList.toggle("hidden", ok);
   $("#test-rating").classList.remove("hidden");
+  $("#test-rating").classList.toggle("is-bad", !ok);
+  $("#rate-verdict").textContent = ok ? "Dobrze!" : "Jeszcze nie";
   if (!ok) $("#btn-rate-next").focus({ preventScroll: true });
 }
 function checkClassic() {
@@ -5176,7 +5183,6 @@ function showResults({ pct, title, line, color, wrong, onRetryWrong, onRetryAll 
   $("#results-pct").textContent = `${pct}%`;
   const ring = $("#results-ring");
   ring.style.setProperty("--pct", `${pct}%`);
-  ring.style.background = `radial-gradient(closest-side, var(--surface) 78%, transparent 79%), conic-gradient(${color} ${pct}%, var(--surface-2) 0)`;
   const wb = $("#results-wrong");
   wb.innerHTML = "";
   if (wrong && wrong.length) {
